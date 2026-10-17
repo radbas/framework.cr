@@ -1,8 +1,9 @@
+# Logs each request in a common log like format: `address - "METHOD resource version" status`.
 class Radbas::RequestLoggerMiddleware
   include Middleware
 
   def initialize(
-    @logger = Log.for("radbas.app"),
+    @logger : ::Log = Log,
   )
   end
 
@@ -21,8 +22,6 @@ class Radbas::RequestLoggerMiddleware
         remote_address
       end
     request_line = "\"#{request.method} #{request.resource} #{request.version}\""
-    @logger.info {
-      "#{address} - #{request_line} #{response.status_code}"
-    }
+    @logger.info { "#{address} - #{request_line} #{response.status_code}" }
   end
 end

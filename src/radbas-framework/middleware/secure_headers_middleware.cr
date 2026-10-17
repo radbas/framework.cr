@@ -1,3 +1,4 @@
+# Adds common security headers to every response.
 class Radbas::SecureHeadersMiddleware
   include Middleware
 
@@ -6,7 +7,7 @@ class Radbas::SecureHeadersMiddleware
     @strict_transport_security = "max-age=31536000; includeSubDomains",
     @frame_options = "SAMEORIGIN",
     @xss_protection = "0",
-    @referrer_policy = "no-referrer"
+    @referrer_policy = "no-referrer",
   )
   end
 
