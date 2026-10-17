@@ -1,3 +1,6 @@
+# Redirects to the path without, or with *trailing_slash*, a trailing slash.
+#
+# Uses `308`, so clients repeat the request with the same method and body.
 class Radbas::TrailingSlashMiddleware
   include Middleware
 
@@ -5,14 +8,15 @@ class Radbas::TrailingSlashMiddleware
   end
 
   def call(context : Context, delegate : Next) : Nil
-    path = context.request.path
-    unless path == "/"
-      new_path = "#{path.rstrip("/")}#{(@trailing_slash ? "/" : "")}"
-      unless new_path == path
-        context.response.redirect(new_path, HTTP::Status::MOVED_PERMANENTLY)
-        return
-      end
-    end
-    delegate.call(context)
+    request = context.request
+    path = request.path
+    return delegate.call(context) if path == "/"
+
+    target = path.rstrip('/')
+    target += "/" if @trailing_slash || target.empty?
+    return delegate.call(context) if target == path
+
+    # an URI is used as given, a String would get its percent-encoding encoded again
+    context.response.redirect(URI.new(path: target, query: request.query), :permanent_redirect)
   end
 end
