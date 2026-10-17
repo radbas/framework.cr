@@ -1,13 +1,9 @@
+# Serves an application with `HTTP::Server` and closes it gracefully on interrupt or termination.
 class Radbas::ApplicationServer
-  def initialize(
-    @application : HTTP::Handler,
-    @logger = Log.for("radbas.server"),
-  )
+  def initialize(@application : HTTP::Handler, @logger : ::Log = Log)
   end
 
-  private getter server : HTTP::Server {
-    HTTP::Server.new([HttpHeadHandler.new, @application])
-  }
+  private getter server : HTTP::Server { HTTP::Server.new([HeadHandler.new, @application]) }
 
   def bind(uri : String) : self
     server.bind(uri)
@@ -19,25 +15,22 @@ class Radbas::ApplicationServer
     self
   end
 
+  # Starts serving, binding `0.0.0.0:8080` if nothing was bound. Blocks until `#close` is called.
   def listen : Nil
     return if server.listening?
     if server.addresses.empty?
-      bind = server.bind_tcp("0.0.0.0", 8080)
-      @logger.warn { "no socket bound, using default #{bind}" }
+      default = server.bind_tcp("0.0.0.0", 8080)
+      @logger.warn { "no socket bound, using default #{default}" }
     end
     server.each_address do |address|
       protocol = address.family.unix? ? "unix" : "http"
       @logger.info { "server listening on #{protocol}://#{address}" }
     end
-    Signal::INT.trap &->shutdown(Signal)
-    Signal::TERM.trap &->shutdown(Signal)
+    Process.on_terminate do |reason|
+      @logger.info { "server shutdown (#{reason.to_s.underscore})" }
+      close
+    end
     server.listen
-  end
-
-  private def shutdown(signal : Signal) : Nil
-    @logger.info { "server shutdown" }
-    close
-    exit
   end
 
   def close : Nil
