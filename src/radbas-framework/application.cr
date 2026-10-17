@@ -1,3 +1,4 @@
+# Runs the middleware, then the action. Without an action, the next `HTTP::Handler` runs.
 class Radbas::Application
   include HTTP::Handler
   include MiddlewareRunner
