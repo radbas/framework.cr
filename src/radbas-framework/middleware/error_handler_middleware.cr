@@ -1,3 +1,4 @@
+# Passes exceptions raised by the rest of the chain to the error handler.
 class Radbas::ErrorHandlerMiddleware
   include Middleware
 
