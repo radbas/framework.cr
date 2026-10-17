@@ -1,9 +1,13 @@
+require "http/formdata"
 require "http/server"
 require "json"
+require "mime"
 require "radbas-routing"
 
 module Radbas
-  VERSION = "0.3.1"
+  VERSION = {{ `shards version #{__DIR__}`.chomp.stringify }}
+
+  Log = ::Log.for("radbas")
 
   alias Request = ::HTTP::Request
   alias Response = ::HTTP::Server::Response
@@ -15,38 +19,39 @@ module Radbas
   alias StreamHandlerLike = ::Proc(ServerSentEvents::Stream, Context, Nil) | StreamHandler
   alias ErrorHandlerLike = ::Proc(Context, Exception, Nil) | ErrorHandler
 
+  # Wraps the rest of the chain, which it runs with `delegate.call(context)`.
   module Middleware
-    abstract def call(context : Context, delegate : Next)
+    abstract def call(context : Context, delegate : Next) : Nil
   end
 
+  # Handles a request at the end of the chain.
   module Action
-    abstract def call(context : Context)
+    abstract def call(context : Context) : Nil
   end
 
+  # Handles an accepted websocket connection.
   module SocketHandler
-    abstract def call(socket : HTTP::WebSocket, context : Context)
+    abstract def call(socket : HTTP::WebSocket, context : Context) : Nil
   end
 
+  # Handles an opened server-sent events stream.
   module StreamHandler
-    abstract def call(stream : ServerSentEvents::Stream, context : Context)
+    abstract def call(stream : ServerSentEvents::Stream, context : Context) : Nil
   end
 
+  # Turns an exception into a response.
   module ErrorHandler
-    abstract def call(context : Context, exception : Exception)
+    abstract def call(context : Context, exception : Exception) : Nil
   end
 end
 
-require "./radbas-framework/ext/context"
-require "./radbas-framework/exceptions/http_exception"
-require "./radbas-framework/exceptions/*"
+require "./radbas-framework/ext/*"
+require "./radbas-framework/http_error"
 require "./radbas-framework/middleware_runner"
-require "./radbas-framework/middleware/request_logger_middleware"
-require "./radbas-framework/middleware/error_handler_middleware"
-require "./radbas-framework/middleware/routing_middleware"
-require "./radbas-framework/middleware/endpoint_middleware"
 require "./radbas-framework/middleware_collector"
+require "./radbas-framework/middleware/*"
 require "./radbas-framework/route_collector"
-require "./radbas-framework/http_head_handler"
+require "./radbas-framework/head_handler"
 require "./radbas-framework/common_error_handler"
 require "./radbas-framework/web_socket_action"
 require "./radbas-framework/server_sent_events"

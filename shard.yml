@@ -1,5 +1,7 @@
 name: radbas-framework
-version: 0.3.1
+version: 0.4.0
+description: Small and flexible HTTP framework.
+repository: https://github.com/radbas/framework.cr
 
 authors:
   - Johannes Rabausch <mail@jrabausch.de>
@@ -7,11 +9,13 @@ authors:
 dependencies:
   radbas-routing:
     github: radbas/routing.cr
+    version: ~> 1.0
 
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba
+    version: ~> 1.7.0
 
-crystal: ">= 1.8.2"
+crystal: ">= 1.19.0, < 2.0.0"
 
 license: MIT
