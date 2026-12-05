@@ -6,13 +6,13 @@
 # e.g. `WWW-Authenticate` for `401` or `Allow` for `405`.
 #
 # ```
-# raise Radbas::HTTPError.new(:not_found)
-# raise Radbas::HTTPError.new(:bad_request, "missing name")
-# raise Radbas::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
+# raise Radbas::Framework::HTTPError.new(:not_found)
+# raise Radbas::Framework::HTTPError.new(:bad_request, "missing name")
+# raise Radbas::Framework::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
 # ```
 #
 # Subclasses add members to the body by overriding `#write_extensions`.
-class Radbas::HTTPError < Exception
+class Radbas::Framework::HTTPError < Exception
   ABOUT_BLANK = "about:blank"
 
   getter status : HTTP::Status
@@ -43,7 +43,7 @@ class Radbas::HTTPError < Exception
   # Writes extension members into the Problem Details object, nothing by default.
   #
   # ```
-  # class ValidationProblem < Radbas::HTTPError
+  # class ValidationProblem < Radbas::Framework::HTTPError
   #   def initialize(@errors : Array(FieldError))
   #     super(:unprocessable_entity, "invalid input")
   #   end

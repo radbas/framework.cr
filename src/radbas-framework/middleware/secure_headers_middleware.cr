@@ -1,5 +1,5 @@
 # Adds common security headers to every response. Pass `nil` to leave one out.
-class Radbas::SecureHeadersMiddleware
+class Radbas::Framework::SecureHeadersMiddleware
   include Middleware
 
   def initialize(

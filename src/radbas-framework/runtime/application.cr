@@ -2,7 +2,7 @@
 #
 # Runs the global middleware, then the matched route. Answers exceptions with the error handler,
 # and drops the body of `HEAD` responses.
-class Radbas::Application
+class Radbas::Framework::Application
   include HTTP::Handler
 
   # The router the routes were mapped on, e.g. to build named routes.

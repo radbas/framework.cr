@@ -10,7 +10,7 @@ private def handshake(key = "dGhlIHNhbXBsZSBub25jZQ==") : HTTP::Headers
   }
 end
 
-describe Radbas::WebSocketAction do
+describe Radbas::Framework::WebSocketAction do
   app = build_app do |builder|
     builder.ws "/socket" do |socket, _context|
       socket.on_message { |message| socket.send("echo #{message}") }

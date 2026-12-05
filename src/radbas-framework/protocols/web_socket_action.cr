@@ -2,7 +2,7 @@
 # Accepts a websocket handshake (RFC 6455, 4.2) and hands the connection to the socket handler.
 #
 # Requests without `Upgrade: websocket` get `426 Upgrade Required`.
-class Radbas::WebSocketAction
+class Radbas::Framework::WebSocketAction
   include Action
 
   private alias WebSocket = HTTP::WebSocket

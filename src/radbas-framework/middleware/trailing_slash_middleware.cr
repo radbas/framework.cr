@@ -1,7 +1,7 @@
 # Redirects to the path without, or with *trailing_slash*, a trailing slash.
 #
 # Uses `308`, so clients repeat the request with the same method and body.
-class Radbas::TrailingSlashMiddleware
+class Radbas::Framework::TrailingSlashMiddleware
   include Middleware
 
   def initialize(*, @trailing_slash = false)

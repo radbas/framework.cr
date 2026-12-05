@@ -2,9 +2,9 @@ require "../../spec_helper"
 
 private ORIGIN = "https://example.com"
 
-describe Radbas::CORSMiddleware do
+describe Radbas::Framework::CORSMiddleware do
   app = build_app do |builder|
-    builder.add Radbas::CORSMiddleware.new(origins: ["HTTPS://Example.com", "https://other.example.com"], credentials: true, expose_headers: ["X-Total", "X-Page"])
+    builder.add Radbas::Framework::CORSMiddleware.new(origins: ["HTTPS://Example.com", "https://other.example.com"], credentials: true, expose_headers: ["X-Total", "X-Page"])
     builder.get "/", &text("ok")
   end
 
@@ -26,7 +26,7 @@ describe Radbas::CORSMiddleware do
 
   it "allows any origin" do
     any = build_app do |builder|
-      builder.add Radbas::CORSMiddleware.new
+      builder.add Radbas::Framework::CORSMiddleware.new
       builder.get "/", &text("ok")
     end
     response = run(any, "GET", "/")
@@ -35,7 +35,7 @@ describe Radbas::CORSMiddleware do
   end
 
   it "rejects credentials for any origin" do
-    expect_raises(ArgumentError) { Radbas::CORSMiddleware.new(credentials: true) }
+    expect_raises(ArgumentError) { Radbas::Framework::CORSMiddleware.new(credentials: true) }
   end
 
   it "answers preflight requests" do
@@ -59,7 +59,7 @@ describe Radbas::CORSMiddleware do
 
   it "sends listed headers as given" do
     listed = build_app do |builder|
-      builder.add Radbas::CORSMiddleware.new(headers: ["Content-Type"], methods: ["*"])
+      builder.add Radbas::Framework::CORSMiddleware.new(headers: ["Content-Type"], methods: ["*"])
       builder.get "/", &text("ok")
     end
     headers = HTTP::Headers{"Origin" => ORIGIN, "Access-Control-Request-Method" => "PURGE", "Access-Control-Request-Headers" => "x-other"}
@@ -69,9 +69,9 @@ describe Radbas::CORSMiddleware do
   end
 
   it "rejects configurations browsers would refuse" do
-    expect_raises(ArgumentError) { Radbas::CORSMiddleware.new(origins: [ORIGIN], credentials: true, expose_headers: ["*"]) }
+    expect_raises(ArgumentError) { Radbas::Framework::CORSMiddleware.new(origins: [ORIGIN], credentials: true, expose_headers: ["*"]) }
     ["https://example.com/", "null", "example.com", "https://example.com?a", ""].each do |origin|
-      expect_raises(ArgumentError) { Radbas::CORSMiddleware.new(origins: [origin]) }
+      expect_raises(ArgumentError) { Radbas::Framework::CORSMiddleware.new(origins: [origin]) }
     end
   end
 

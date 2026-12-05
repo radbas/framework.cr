@@ -9,7 +9,7 @@
 #
 # Server errors are logged. Exceptions other than `HTTPError` only get `type`, `title`, `status` and `instance`,
 # unless *show_details* is set, which adds `detail` (the message), `exception` (the class name) and `backtrace`.
-class Radbas::CommonErrorHandler
+class Radbas::Framework::CommonErrorHandler
   include ErrorHandler
 
   def initialize(*, @logger : ::Log = Log, @show_details = false)

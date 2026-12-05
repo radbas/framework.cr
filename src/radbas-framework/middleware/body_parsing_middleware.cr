@@ -2,7 +2,7 @@
 #
 # Uploaded files go to `Context#files` and are deleted after the request, also when parsing fails.
 # Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`.
-class Radbas::BodyParsingMiddleware
+class Radbas::Framework::BodyParsingMiddleware
   include Middleware
 
   def initialize(*, @max_size : Int64 = 8_i64 * 1024 * 1024)

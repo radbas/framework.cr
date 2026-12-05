@@ -2,7 +2,7 @@ require "http/client"
 require "spec"
 require "../src/radbas-framework"
 
-alias Context = Radbas::Context
+alias Context = Radbas::Framework::Context
 
 # Runs a request through *handler* and returns the raw response.
 def run_raw(handler : HTTP::Handler, method : String, path : String, headers = HTTP::Headers.new, body : String? = nil) : String
@@ -20,17 +20,17 @@ def run(handler : HTTP::Handler, method : String, path : String, headers = HTTP:
 end
 
 # Builds an application from the routes and middleware configured in the block.
-def build_app(error_handler : Radbas::ErrorHandler = spec_error_handler, & : Radbas::ApplicationBuilder ->) : Radbas::Application
-  builder = Radbas::ApplicationBuilder.new(error_handler: error_handler)
+def build_app(error_handler : Radbas::Framework::ErrorHandler = spec_error_handler, & : Radbas::Framework::ApplicationBuilder ->) : Radbas::Framework::Application
+  builder = Radbas::Framework::ApplicationBuilder.new(error_handler: error_handler)
   yield builder
   builder.build
 end
 
-def spec_error_handler(show_details = false) : Radbas::CommonErrorHandler
-  Radbas::CommonErrorHandler.new(logger: Log.for("spec"), show_details: show_details)
+def spec_error_handler(show_details = false) : Radbas::Framework::CommonErrorHandler
+  Radbas::Framework::CommonErrorHandler.new(logger: Log.for("spec"), show_details: show_details)
 end
 
-def text(body : String) : Radbas::Next
+def text(body : String) : Radbas::Framework::Next
   ->(context : Context) { context.response.print(body) }
 end
 

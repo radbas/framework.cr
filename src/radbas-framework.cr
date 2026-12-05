@@ -5,9 +5,13 @@ require "mime"
 require "radbas-routing"
 
 module Radbas
+  # declared here so `crystal docs` lists the types below, otherwise only lib/ defines it
+end
+
+module Radbas::Framework
   VERSION = {{ `shards version #{__DIR__}`.chomp.stringify }}
 
-  Log = ::Log.for("radbas")
+  Log = ::Log.for("radbas.framework")
 
   alias Request = ::HTTP::Request
   alias Response = ::HTTP::Server::Response

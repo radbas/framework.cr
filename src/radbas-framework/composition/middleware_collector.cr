@@ -1,5 +1,5 @@
 # Adds middleware, shared by `ApplicationBuilder` and `RouteGroup`.
-module Radbas::MiddlewareCollector
+module Radbas::Framework::MiddlewareCollector
   @middleware = [] of MiddlewareLike
 
   # Adds *middleware*, which runs after all previously added middleware.

@@ -1,13 +1,13 @@
 require "../../spec_helper"
 
-private def slash_app(trailing_slash = false) : Radbas::Application
+private def slash_app(trailing_slash = false) : Radbas::Framework::Application
   build_app do |builder|
-    builder.add Radbas::TrailingSlashMiddleware.new(trailing_slash: trailing_slash)
+    builder.add Radbas::Framework::TrailingSlashMiddleware.new(trailing_slash: trailing_slash)
     builder.add { |context, _delegate| context.response.print "ok" }
   end
 end
 
-describe Radbas::TrailingSlashMiddleware do
+describe Radbas::Framework::TrailingSlashMiddleware do
   it "removes the trailing slash, keeping query and encoding" do
     response = run(slash_app, "POST", "/caf%C3%A9//?a=1&b=%20")
     response.status.should eq HTTP::Status::PERMANENT_REDIRECT

@@ -1,6 +1,6 @@
 # An event. Line breaks in *data* are sent as separate data lines, the client joins them again.
 # *retry* tells the client how long to wait before reconnecting.
-record Radbas::ServerSentEvents::Message,
+record Radbas::Framework::ServerSentEvents::Message,
   data : String,
   event : String? = nil,
   id : String? = nil,

@@ -1,8 +1,8 @@
 require "../../spec_helper"
 
-private def parsing_app(max_size = 1024_i64, &action : Context ->) : Radbas::Application
+private def parsing_app(max_size = 1024_i64, &action : Context ->) : Radbas::Framework::Application
   build_app do |builder|
-    builder.add Radbas::BodyParsingMiddleware.new(max_size: max_size)
+    builder.add Radbas::Framework::BodyParsingMiddleware.new(max_size: max_size)
     builder.add { |context, _delegate| action.call(context) }
   end
 end
@@ -31,7 +31,7 @@ private def tempfile_count : Int32
   Dir.children(Dir.tempdir).count(&.starts_with?("upload-"))
 end
 
-describe Radbas::BodyParsingMiddleware do
+describe Radbas::Framework::BodyParsingMiddleware do
   it "parses JSON" do
     app = parsing_app { |context| context.response.print context.body.as(JSON::Any)["a"] }
     run(app, "POST", "/", content_type, %({"a":1})).body.should eq "1"
@@ -104,7 +104,7 @@ describe Radbas::BodyParsingMiddleware do
     request = HTTP::Request.new("POST", "/", headers, BrokenIO.new(io.to_s, 1024))
     context = Context.new(request, HTTP::Server::Response.new(IO::Memory.new))
     expect_raises(IO::Error) do
-      Radbas::BodyParsingMiddleware.new.call(context, ->(_context : Context) { })
+      Radbas::Framework::BodyParsingMiddleware.new.call(context, ->(_context : Context) { })
     end
     tempfile_count.should eq before
   end

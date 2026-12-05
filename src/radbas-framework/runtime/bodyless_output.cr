@@ -1,6 +1,6 @@
 # :nodoc:
 # Discards the body of a `HEAD` response, but sets the `Content-Length` the `GET` response would have.
-class Radbas::BodylessOutput < IO
+class Radbas::Framework::BodylessOutput < IO
   def self.install(response : Response) : Nil
     response.output = new(response)
   end

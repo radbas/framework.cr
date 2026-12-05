@@ -1,7 +1,7 @@
 # Maps routes, shared by `ApplicationBuilder` and `RouteGroup`.
 #
 # An action is an object including `Action`, or a block. *name* names the route for `Routing::Router#build`.
-module Radbas::RouteMapper
+module Radbas::Framework::RouteMapper
   private abstract def route_group : RouteGroup
 
   # Yields a group for routes below *path*.

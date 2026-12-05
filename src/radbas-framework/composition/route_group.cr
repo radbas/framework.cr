@@ -1,6 +1,6 @@
 # Maps routes below a common path. Its middleware runs for all routes of the group and of its
 # subgroups, no matter if added before or after them.
-class Radbas::RouteGroup
+class Radbas::Framework::RouteGroup
   include MiddlewareCollector
   include RouteMapper
 

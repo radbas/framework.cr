@@ -1,5 +1,5 @@
 # An open event stream. Safe to send to from multiple fibers.
-class Radbas::ServerSentEvents::Stream
+class Radbas::Framework::ServerSentEvents::Stream
   # Sent while open, so proxies keep the connection and closed connections are noticed.
   HEARTBEAT = 15.seconds
 

@@ -2,7 +2,7 @@
 #
 # A request runs the global middleware in the order it was added, then the matched route
 # with the middleware of its groups. Exceptions are answered by *error_handler*.
-class Radbas::ApplicationBuilder
+class Radbas::Framework::ApplicationBuilder
   include MiddlewareCollector
   include RouteMapper
 

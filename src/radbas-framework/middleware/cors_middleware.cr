@@ -9,7 +9,7 @@
 #
 # Raises `ArgumentError` for an invalid origin, and for *credentials* with any origin or with
 # `*` in *expose_headers*, which browsers would reject.
-class Radbas::CORSMiddleware
+class Radbas::Framework::CORSMiddleware
   include Middleware
 
   private WILDCARD = "*"

@@ -3,7 +3,7 @@
 #
 # Raises `404` if no route matched, and `405` if the path matched but the method did not.
 # `OPTIONS` requests without their own route are answered with the allowed methods (RFC 9110, 9.3.7).
-class Radbas::Dispatcher
+class Radbas::Framework::Dispatcher
   include Action
 
   def initialize(@router : Routing::Router(Route))

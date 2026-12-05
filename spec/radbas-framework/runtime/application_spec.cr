@@ -1,7 +1,7 @@
 require "../../spec_helper"
 
-private def record_middleware(log : Array(String), name : String) : Radbas::MiddlewareLike
-  ->(context : Context, delegate : Radbas::Next) {
+private def record_middleware(log : Array(String), name : String) : Radbas::Framework::MiddlewareLike
+  ->(context : Context, delegate : Radbas::Framework::Next) {
     log << "#{name} in"
     delegate.call(context)
     log << "#{name} out"
@@ -12,24 +12,24 @@ private def new_context : Context
   Context.new(HTTP::Request.new("GET", "/"), HTTP::Server::Response.new(IO::Memory.new))
 end
 
-describe Radbas::Pipeline do
+describe Radbas::Framework::Pipeline do
   it "runs middleware in order around the action" do
     log = [] of String
     middleware = [record_middleware(log, "1"), record_middleware(log, "2")]
-    Radbas::Pipeline.new(middleware, ->(_context : Context) { log << "action" }).call(new_context)
+    Radbas::Framework::Pipeline.new(middleware, ->(_context : Context) { log << "action" }).call(new_context)
     log.should eq ["1 in", "2 in", "action", "2 out", "1 out"]
   end
 
   it "runs the whole rest of the chain on every delegate call" do
     log = [] of String
-    retry = ->(context : Context, delegate : Radbas::Next) { delegate.call(context); delegate.call(context) }
-    middleware = [retry, record_middleware(log, "inner")] of Radbas::MiddlewareLike
-    Radbas::Pipeline.new(middleware, ->(_context : Context) { log << "action" }).call(new_context)
+    retry = ->(context : Context, delegate : Radbas::Framework::Next) { delegate.call(context); delegate.call(context) }
+    middleware = [retry, record_middleware(log, "inner")] of Radbas::Framework::MiddlewareLike
+    Radbas::Framework::Pipeline.new(middleware, ->(_context : Context) { log << "action" }).call(new_context)
     log.should eq ["inner in", "action", "inner out"] * 2
   end
 end
 
-describe Radbas::Application do
+describe Radbas::Framework::Application do
   it "runs HTTP::Handler middleware" do
     handler = HTTP::CompressHandler.new
     app = build_app do |builder|
@@ -57,7 +57,7 @@ describe Radbas::Application do
 end
 
 private class TeapotHandler
-  include Radbas::ErrorHandler
+  include Radbas::Framework::ErrorHandler
 
   def call(context : Context, exception : Exception) : Nil
     context.response.status = :im_a_teapot

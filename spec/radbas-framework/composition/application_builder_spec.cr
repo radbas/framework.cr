@@ -1,14 +1,14 @@
 require "../../spec_helper"
 
 private class ShowItem
-  include Radbas::Action
+  include Radbas::Framework::Action
 
   def call(context : Context) : Nil
     context.response.print "item #{context.params["id"]}"
   end
 end
 
-describe Radbas::ApplicationBuilder do
+describe Radbas::Framework::ApplicationBuilder do
   app = build_app do |builder|
     builder.get "/", &.response.print("index")
     builder.post "/items/:id:d", ShowItem.new
@@ -75,7 +75,7 @@ describe Radbas::ApplicationBuilder do
   it "runs global middleware for every request" do
     global_app = build_app do |builder|
       builder.add do |context, delegate|
-        raise Radbas::HTTPError.new(:unauthorized) unless context.request.headers.has_key?("Authorization")
+        raise Radbas::Framework::HTTPError.new(:unauthorized) unless context.request.headers.has_key?("Authorization")
         delegate.call(context)
       end
       builder.get "/", &text("index")
@@ -87,14 +87,14 @@ describe Radbas::ApplicationBuilder do
   end
 
   it "builds named routes" do
-    builder = Radbas::ApplicationBuilder.new
+    builder = Radbas::Framework::ApplicationBuilder.new
     builder.group "/items", &.get("/:id:d", ShowItem.new, name: "item")
     builder.router.build("item", {id: 42}).should eq "/items/42"
     builder.build.router.should be builder.router
   end
 
   it "can be built multiple times" do
-    builder = Radbas::ApplicationBuilder.new
+    builder = Radbas::Framework::ApplicationBuilder.new
     builder.get "/", &text("index")
     builder.build
     run(builder.build, "GET", "/").body.should eq "index"

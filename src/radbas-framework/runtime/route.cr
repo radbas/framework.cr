@@ -2,7 +2,7 @@
 # A mapped route, runs the middleware of its group around the action.
 #
 # Linked by `ApplicationBuilder#build`, so middleware added to the group after mapping still applies.
-class Radbas::Route
+class Radbas::Framework::Route
   include Action
 
   @pipeline : Pipeline

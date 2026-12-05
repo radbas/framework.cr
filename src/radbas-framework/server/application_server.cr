@@ -1,7 +1,7 @@
 # Serves an application with `HTTP::Server` and closes it gracefully on interrupt or termination.
 #
 # *log_requests* logs each request with `HTTP::LogHandler`.
-class Radbas::ApplicationServer
+class Radbas::Framework::ApplicationServer
   def initialize(@application : HTTP::Handler, *, @logger : ::Log = Log, @log_requests = false)
   end
 

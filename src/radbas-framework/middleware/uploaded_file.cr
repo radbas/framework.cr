@@ -2,7 +2,7 @@
 #
 # The file at *path* is deleted after the request, move it to keep it.
 # *filename* and *content_type* are sent by the client, don't trust them.
-record Radbas::UploadedFile,
+record Radbas::Framework::UploadedFile,
   # Where the upload was stored.
   path : String,
   # The file name sent by the client.
@@ -20,7 +20,7 @@ record Radbas::UploadedFile,
 # context.files["avatar"]?          # => the first file of the field, or nil
 # context.files.fetch_all("photos") # => all files of the field
 # ```
-class Radbas::UploadedFiles
+class Radbas::Framework::UploadedFiles
   include Enumerable({String, UploadedFile})
 
   @files = {} of String => Array(UploadedFile)

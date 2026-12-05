@@ -19,27 +19,27 @@ Small and flexible HTTP framework for Crystal, built on [radbas/routing.cr](http
 ```crystal
 require "radbas-framework"
 
-builder = Radbas::ApplicationBuilder.new
+builder = Radbas::Framework::ApplicationBuilder.new
 builder.get "/" do |context|
   context.response.print "Hello World"
 end
 
 app = builder.build
-Radbas::ApplicationServer.new(app, log_requests: true).bind("0.0.0.0", 8080).listen
+Radbas::Framework::ApplicationServer.new(app, log_requests: true).bind("0.0.0.0", 8080).listen
 ```
 
-`Radbas::Context` is `HTTP::Server::Context`. `Radbas::Application` is an `HTTP::Handler`, so it also works with
+`Radbas::Framework::Context` is `HTTP::Server::Context`. `Radbas::Framework::Application` is an `HTTP::Handler`, so it also works with
 `HTTP::Server` directly: `HTTP::Server.new(app).listen(8080)`.
 
 ### Routes
 
-An action is a block, or an object including `Radbas::Action`:
+An action is a block, or an object including `Radbas::Framework::Action`:
 
 ```crystal
 class ShowUser
-  include Radbas::Action
+  include Radbas::Framework::Action
 
-  def call(context : Radbas::Context) : Nil
+  def call(context : Radbas::Framework::Context) : Nil
     context.response.print "User #{context.params["id"]}"
   end
 end
@@ -74,13 +74,13 @@ Requests to unknown paths get `404`, wrong methods `405` with an `Allow` header.
 
 ### Middleware
 
-Middleware is a block, an object including `Radbas::Middleware`, or a stdlib `HTTP::Handler`:
+Middleware is a block, an object including `Radbas::Framework::Middleware`, or a stdlib `HTTP::Handler`:
 
 ```crystal
 class TimingMiddleware
-  include Radbas::Middleware
+  include Radbas::Framework::Middleware
 
-  def call(context : Radbas::Context, delegate : Radbas::Next) : Nil
+  def call(context : Radbas::Framework::Context, delegate : Radbas::Framework::Next) : Nil
     # before the action
     delegate.call(context)
     # after the action
@@ -101,8 +101,8 @@ Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, si
 `SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
 
 ```crystal
-builder.add Radbas::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
-builder.add Radbas::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
+builder.add Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
+builder.add Radbas::Framework::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
 
 builder.post "/photos" do |context|
   context.files.fetch_all("photos").each do |file| # also context.files["avatar"] for the first one
@@ -123,12 +123,12 @@ end
 
 ### Errors
 
-Raise a `Radbas::HTTPError` to respond with an error status. The default `CommonErrorHandler` answers with
+Raise a `Radbas::Framework::HTTPError` to respond with an error status. The default `CommonErrorHandler` answers with
 Problem Details (RFC 9457) as `application/problem+json` and logs server errors:
 
 ```crystal
-raise Radbas::HTTPError.new(:not_found, "no collection named orders")
-raise Radbas::HTTPError.new(:unauthorized, headers: HTTP::Headers{"WWW-Authenticate" => "Bearer"})
+raise Radbas::Framework::HTTPError.new(:not_found, "no collection named orders")
+raise Radbas::Framework::HTTPError.new(:unauthorized, headers: HTTP::Headers{"WWW-Authenticate" => "Bearer"})
 ```
 
 ```json
@@ -140,13 +140,13 @@ Pass `type` and `title` for problem types of your own. With the default type `ab
 status description:
 
 ```crystal
-raise Radbas::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
+raise Radbas::Framework::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
 ```
 
 Subclasses add members of their own by overriding `write_extensions`:
 
 ```crystal
-class ValidationProblem < Radbas::HTTPError
+class ValidationProblem < Radbas::Framework::HTTPError
   def initialize(@errors : Array(FieldError))
     super(:unprocessable_entity, "invalid input")
   end
@@ -161,10 +161,10 @@ Other exceptions become a `500` without their message. `show_details` adds `deta
 to them. Never enable it in production:
 
 ```crystal
-builder = Radbas::ApplicationBuilder.new(error_handler: Radbas::CommonErrorHandler.new(show_details: true))
+builder = Radbas::Framework::ApplicationBuilder.new(error_handler: Radbas::Framework::CommonErrorHandler.new(show_details: true))
 ```
 
-For other responses, pass an object including `Radbas::ErrorHandler`. The response is cleared before it is called,
+For other responses, pass an object including `Radbas::Framework::ErrorHandler`. The response is cleared before it is called,
 CORS headers are kept.
 
 ## Contributing

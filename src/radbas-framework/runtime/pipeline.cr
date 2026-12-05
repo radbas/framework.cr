@@ -2,7 +2,7 @@
 # Runs middleware in order around an action.
 #
 # The chain is linked once, so running it allocates nothing and middleware may call `delegate` more than once.
-class Radbas::Pipeline
+class Radbas::Framework::Pipeline
   @entry : Next
 
   def initialize(middleware : Array(MiddlewareLike), action : ActionLike)

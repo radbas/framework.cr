@@ -1,7 +1,7 @@
 # :nodoc:
 # Opens a `Stream` for the request and keeps the response open until it closes.
-class Radbas::ServerSentEvents::Action
-  include Radbas::Action
+class Radbas::Framework::ServerSentEvents::Action
+  include Radbas::Framework::Action
 
   def initialize(@stream_handler : StreamHandlerLike)
   end
