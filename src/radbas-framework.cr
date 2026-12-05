@@ -5,55 +5,53 @@ require "mime"
 require "radbas-routing"
 
 module Radbas
-  # declared here so `crystal docs` lists the types below, otherwise only lib/ defines it
-end
+  module Framework
+    VERSION = {{ `shards version #{__DIR__}`.chomp.stringify }}
 
-module Radbas::Framework
-  VERSION = {{ `shards version #{__DIR__}`.chomp.stringify }}
+    Log = ::Log.for("radbas.framework")
 
-  Log = ::Log.for("radbas.framework")
+    alias Request = ::HTTP::Request
+    alias Response = ::HTTP::Server::Response
+    alias Context = ::HTTP::Server::Context
+    # The rest of the chain, passed to middleware.
+    alias Next = ::Proc(Context, Nil)
 
-  alias Request = ::HTTP::Request
-  alias Response = ::HTTP::Server::Response
-  alias Context = ::HTTP::Server::Context
-  # The rest of the chain, passed to middleware.
-  alias Next = ::Proc(Context, Nil)
+    # :nodoc:
+    alias ActionLike = Next | Action
+    # :nodoc:
+    alias MiddlewareLike = ::Proc(Context, Next, Nil) | Middleware | ::HTTP::Handler
+    # :nodoc:
+    alias SocketHandlerLike = ::Proc(::HTTP::WebSocket, Context, Nil) | SocketHandler
+    # :nodoc:
+    alias StreamHandlerLike = ::Proc(ServerSentEvents::Stream, Context, Nil) | StreamHandler
 
-  # :nodoc:
-  alias ActionLike = Next | Action
-  # :nodoc:
-  alias MiddlewareLike = ::Proc(Context, Next, Nil) | Middleware | ::HTTP::Handler
-  # :nodoc:
-  alias SocketHandlerLike = ::Proc(::HTTP::WebSocket, Context, Nil) | SocketHandler
-  # :nodoc:
-  alias StreamHandlerLike = ::Proc(ServerSentEvents::Stream, Context, Nil) | StreamHandler
+    # Wraps the rest of the chain, which it runs with `delegate.call(context)`.
+    module Middleware
+      abstract def call(context : Context, delegate : Next) : Nil
+    end
 
-  # Wraps the rest of the chain, which it runs with `delegate.call(context)`.
-  module Middleware
-    abstract def call(context : Context, delegate : Next) : Nil
-  end
+    # Handles the request of a route.
+    module Action
+      abstract def call(context : Context) : Nil
+    end
 
-  # Handles the request of a route.
-  module Action
-    abstract def call(context : Context) : Nil
-  end
+    # Handles an accepted websocket connection.
+    module SocketHandler
+      abstract def call(socket : HTTP::WebSocket, context : Context) : Nil
+    end
 
-  # Handles an accepted websocket connection.
-  module SocketHandler
-    abstract def call(socket : HTTP::WebSocket, context : Context) : Nil
-  end
+    # Handles an opened server-sent events stream.
+    module StreamHandler
+      abstract def call(stream : ServerSentEvents::Stream, context : Context) : Nil
+    end
 
-  # Handles an opened server-sent events stream.
-  module StreamHandler
-    abstract def call(stream : ServerSentEvents::Stream, context : Context) : Nil
-  end
-
-  # Turns an exception into a response.
-  #
-  # The response is reset before, unless it was already sent (`Response#headers_sent?`),
-  # then the handler can only report the exception.
-  module ErrorHandler
-    abstract def call(context : Context, exception : Exception) : Nil
+    # Turns an exception into a response.
+    #
+    # The response is reset before, unless it was already sent (`Response#headers_sent?`),
+    # then the handler can only report the exception.
+    module ErrorHandler
+      abstract def call(context : Context, exception : Exception) : Nil
+    end
   end
 end
 
