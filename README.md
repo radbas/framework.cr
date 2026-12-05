@@ -113,13 +113,44 @@ Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart, size limit
 
 ### Errors
 
-Raise a `Radbas::HTTPError` to respond with an error status. The default `CommonErrorHandler` responds with JSON
-and logs server errors. Other exceptions become a `500` without their message, unless `show_details` is set.
+Raise a `Radbas::HTTPError` to respond with an error status. The default `CommonErrorHandler` answers with
+Problem Details (RFC 9457) as `application/problem+json` and logs server errors:
 
 ```crystal
-raise Radbas::HTTPError.new(:not_found)
+raise Radbas::HTTPError.new(:not_found, "no collection named orders")
 raise Radbas::HTTPError.new(:unauthorized, headers: HTTP::Headers{"WWW-Authenticate" => "Bearer"})
+```
 
+```json
+{"type":"about:blank","title":"Not Found","status":404,"detail":"no collection named orders","instance":"/api/collections/orders"}
+```
+
+The message becomes `detail` and is left out if none was given. `instance` is the request path without the query string.
+Pass `type` and `title` for problem types of your own. With the default type `about:blank`, `title` is always the
+status description:
+
+```crystal
+raise Radbas::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
+```
+
+Subclasses add members of their own by overriding `write_extensions`:
+
+```crystal
+class ValidationProblem < Radbas::HTTPError
+  def initialize(@errors : Array(FieldError))
+    super(:unprocessable_entity, "invalid input")
+  end
+
+  def write_extensions(json : JSON::Builder) : Nil
+    json.field("errors") { @errors.to_json(json) }
+  end
+end
+```
+
+Other exceptions become a `500` without their message. `show_details` adds `detail`, `exception` and `backtrace`
+to them. Never enable it in production:
+
+```crystal
 builder.add_error_handler_middleware(Radbas::CommonErrorHandler.new(show_details: true))
 ```
 

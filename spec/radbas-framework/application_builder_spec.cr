@@ -62,7 +62,7 @@ describe Radbas::ApplicationBuilder do
     end
     response = run(error_app, "GET", "/")
     response.status.should eq HTTP::Status::UNAUTHORIZED
-    response.content_type.should eq "application/json"
+    response.content_type.should eq "application/problem+json"
   end
 
   it "can be built multiple times" do

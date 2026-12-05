@@ -13,25 +13,75 @@ private def error_app(exception : Exception, show_details = false) : Radbas::App
   error_app(exception, show_details) { }
 end
 
+private class ExtendedError < Radbas::HTTPError
+  def initialize
+    super(:unprocessable_entity, "invalid input")
+  end
+
+  def write_extensions(json : JSON::Builder) : Nil
+    json.field("errors") { [{pointer: "#/total"}].to_json(json) }
+  end
+end
+
 describe Radbas::CommonErrorHandler do
   it "responds with the HTTP error" do
     error = Radbas::HTTPError.new(:unauthorized, headers: HTTP::Headers{"WWW-Authenticate" => "Bearer"})
     response = run(error_app(error), "GET", "/")
     response.status.should eq HTTP::Status::UNAUTHORIZED
     response.headers["WWW-Authenticate"].should eq "Bearer"
-    JSON.parse(response.body).should eq JSON.parse(%({"status":401,"message":"Unauthorized","details":null}))
+    JSON.parse(response.body).should eq JSON.parse(%({"type":"about:blank","title":"Unauthorized","status":401,"instance":"/"}))
+  end
+
+  it "responds as application/problem+json" do
+    response = run(error_app(Radbas::HTTPError.new(:not_found)), "GET", "/")
+    response.content_type.should eq "application/problem+json"
+  end
+
+  it "writes a given message as detail" do
+    body = JSON.parse(run(error_app(Radbas::HTTPError.new(:not_found, "no collection named orders")), "GET", "/").body)
+    body["title"].should eq "Not Found"
+    body["detail"].should eq "no collection named orders"
+  end
+
+  it "writes a custom type and title" do
+    error = Radbas::HTTPError.new(:forbidden, type: "https://example.com/probs/out-of-credit", title: "Out of credit")
+    body = JSON.parse(run(error_app(error), "GET", "/").body)
+    body["type"].should eq "https://example.com/probs/out-of-credit"
+    body["title"].should eq "Out of credit"
+    body["status"].should eq 403
+  end
+
+  it "ignores a given title for about:blank" do
+    body = JSON.parse(run(error_app(Radbas::HTTPError.new(:forbidden, title: "Out of credit")), "GET", "/").body)
+    body["type"].should eq "about:blank"
+    body["title"].should eq "Forbidden"
+  end
+
+  it "writes extension members next to the standard members" do
+    body = JSON.parse(run(error_app(ExtendedError.new), "GET", "/").body)
+    body.should eq JSON.parse(%({"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"invalid input","instance":"/","errors":[{"pointer":"#/total"}]}))
+  end
+
+  it "leaves the query string out of instance" do
+    body = JSON.parse(run(error_app(Radbas::HTTPError.new(:not_found)), "GET", "/a?token=x").body)
+    body["instance"].should eq "/a"
   end
 
   it "hides the message of other errors" do
     response = run(error_app(Exception.new("secret")), "GET", "/")
     response.status.should eq HTTP::Status::INTERNAL_SERVER_ERROR
-    JSON.parse(response.body)["message"].should eq "Internal Server Error"
+    body = JSON.parse(response.body)
+    body["title"].should eq "Internal Server Error"
+    body["detail"]?.should be_nil
+    body["exception"]?.should be_nil
+    body["backtrace"]?.should be_nil
   end
 
   it "shows details if enabled" do
     body = JSON.parse(run(error_app(Exception.new("secret"), true), "GET", "/").body)
-    body["message"].should eq "secret"
-    body["details"].as_a.should_not be_empty
+    body["detail"].should eq "secret"
+    body["exception"].should eq "Exception"
+    body["backtrace"].as_a.should_not be_empty
   end
 
   it "replaces the partial response, but keeps CORS headers" do
