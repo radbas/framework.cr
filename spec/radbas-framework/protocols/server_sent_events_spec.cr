@@ -23,6 +23,30 @@ describe Radbas::Framework::ServerSentEvents do
       closed.should eq 1
       expect_raises(IO::Error) { stream.send("a") }
     end
+
+    it "sends heartbeats only while idle" do
+      io = IO::Memory.new
+      stream = Radbas::Framework::ServerSentEvents::Stream.new(io, 20.milliseconds)
+      done = Channel(Nil).new
+      spawn { stream.run; done.send(nil) }
+      10.times do
+        stream.send("a")
+        sleep 5.milliseconds
+      end
+      io.to_s.should_not contain ": \n"
+      sleep 60.milliseconds
+      stream.close
+      done.receive
+      io.to_s.should contain ": \n\n"
+    end
+
+    it "sends no heartbeats when disabled" do
+      io = IO::Memory.new
+      stream = Radbas::Framework::ServerSentEvents::Stream.new(io, nil)
+      spawn { sleep 30.milliseconds; stream.close }
+      stream.run
+      io.to_s.should be_empty
+    end
   end
 
   it "streams events" do

@@ -1,13 +1,13 @@
 # An open event stream. Safe to send to from multiple fibers.
 class Radbas::Framework::ServerSentEvents::Stream
-  # Sent while open, so proxies keep the connection and closed connections are noticed.
-  HEARTBEAT = 15.seconds
-
   @on_close : (->)?
 
-  def initialize(@io : IO)
+  # Sends a comment after *heartbeat* without other writes, so proxies keep the connection
+  # and disconnected clients are noticed. `nil` disables it.
+  def initialize(@io : IO, @heartbeat : Time::Span? = 15.seconds)
     @mutex = Mutex.new
     @closed = Atomic(Bool).new(false)
+    @written = Atomic(Bool).new(false)
     @done = Channel(Nil).new
   end
 
@@ -45,13 +45,18 @@ class Radbas::Framework::ServerSentEvents::Stream
     @on_close.try &.call
   end
 
-  # Blocks until the stream is closed.
-  def start : Nil
+  # Blocks until the stream is closed, sending heartbeats meanwhile. Called by the framework after the handler.
+  def run : Nil
+    unless heartbeat = @heartbeat
+      @done.receive?
+      return
+    end
+
     until closed?
       select
       when @done.receive?
-      when timeout(HEARTBEAT)
-        comment
+      when timeout(heartbeat)
+        comment unless @written.swap(false)
       end
     end
   end
@@ -61,6 +66,7 @@ class Radbas::Framework::ServerSentEvents::Stream
       yield @io
       @io.flush
     end
+    @written.set(true)
   rescue IO::Error | HTTP::Server::ClientError
     close
   end

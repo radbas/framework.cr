@@ -21,7 +21,7 @@ module Radbas
     # :nodoc:
     alias MiddlewareLike = ::Proc(Context, Next, Nil) | Middleware | ::HTTP::Handler
     # :nodoc:
-    alias SocketHandlerLike = ::Proc(::HTTP::WebSocket, Context, Nil) | SocketHandler
+    alias SocketHandlerLike = ::Proc(WebSockets::Socket, Context, Nil) | SocketHandler
     # :nodoc:
     alias StreamHandlerLike = ::Proc(ServerSentEvents::Stream, Context, Nil) | StreamHandler
 
@@ -37,7 +37,7 @@ module Radbas
 
     # Handles an accepted websocket connection.
     module SocketHandler
-      abstract def call(socket : HTTP::WebSocket, context : Context) : Nil
+      abstract def call(socket : WebSockets::Socket, context : Context) : Nil
     end
 
     # Handles an opened server-sent events stream.
@@ -68,6 +68,6 @@ require "./radbas-framework/composition/route_mapper"
 require "./radbas-framework/composition/route_group"
 require "./radbas-framework/composition/application_builder"
 require "./radbas-framework/middleware/*"
-require "./radbas-framework/protocols/web_socket_action"
+require "./radbas-framework/protocols/web_sockets"
 require "./radbas-framework/protocols/server_sent_events"
 require "./radbas-framework/server/application_server"

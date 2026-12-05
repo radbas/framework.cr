@@ -35,22 +35,26 @@ module Radbas::Framework::RouteMapper
   {% end %}
 
   # Maps a websocket endpoint at *path*. Requests without a websocket handshake get `426`.
-  def ws(path : String, handler : SocketHandler, *, name : String? = nil) : self
-    map(["GET"], path, WebSocketAction.new(handler), name: name)
+  #
+  # The client is pinged every *heartbeat* and dropped if it does not answer, `nil` disables it.
+  def ws(path : String, handler : SocketHandler, *, name : String? = nil, heartbeat : Time::Span? = 30.seconds) : self
+    map(["GET"], path, WebSockets::Action.new(handler, heartbeat), name: name)
   end
 
   # :ditto:
-  def ws(path : String, *, name : String? = nil, &handler : HTTP::WebSocket, Context ->) : self
-    map(["GET"], path, WebSocketAction.new(handler), name: name)
+  def ws(path : String, *, name : String? = nil, heartbeat : Time::Span? = 30.seconds, &handler : WebSockets::Socket, Context ->) : self
+    map(["GET"], path, WebSockets::Action.new(handler, heartbeat), name: name)
   end
 
   # Maps a server-sent events endpoint at *path*. The stream stays open until it is closed.
-  def sse(path : String, handler : StreamHandler, *, name : String? = nil) : self
-    map(["GET"], path, ServerSentEvents::Action.new(handler), name: name)
+  #
+  # A comment is sent after *heartbeat* without other writes, `nil` disables it.
+  def sse(path : String, handler : StreamHandler, *, name : String? = nil, heartbeat : Time::Span? = 15.seconds) : self
+    map(["GET"], path, ServerSentEvents::Action.new(handler, heartbeat), name: name)
   end
 
   # :ditto:
-  def sse(path : String, *, name : String? = nil, &handler : ServerSentEvents::Stream, Context ->) : self
-    map(["GET"], path, ServerSentEvents::Action.new(handler), name: name)
+  def sse(path : String, *, name : String? = nil, heartbeat : Time::Span? = 15.seconds, &handler : ServerSentEvents::Stream, Context ->) : self
+    map(["GET"], path, ServerSentEvents::Action.new(handler, heartbeat), name: name)
   end
 end

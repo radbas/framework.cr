@@ -69,6 +69,17 @@ See [routing.cr](https://github.com/radbas/routing.cr#routes) for the path synta
 builder.router.build("user", {id: 42}) # => "/users/42"
 ```
 
+Streams and sockets are safe to send to from any fiber. An event stream sends a comment after 15 seconds without
+other writes, so proxies keep the connection open and disconnected clients are noticed. A websocket pings the client
+every 30 seconds and drops it if it does not answer, calling `on_close`. Both are set with `heartbeat:`, `nil`
+disables them:
+
+```crystal
+builder.sse "/events", heartbeat: 30.seconds do |stream, context|
+  stream.on_close { unsubscribe(stream) }
+end
+```
+
 Requests to unknown paths get `404`, wrong methods `405` with an `Allow` header. `HEAD` uses the `GET` route and
 `OPTIONS` is answered with the allowed methods, unless a route for them exists.
 

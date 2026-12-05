@@ -1,13 +1,13 @@
 # :nodoc:
-# Accepts a websocket handshake (RFC 6455, 4.2) and hands the connection to the socket handler.
+# Accepts a websocket handshake (RFC 6455, 4.2) and hands the `Socket` to the socket handler.
 #
 # Requests without `Upgrade: websocket` get `426 Upgrade Required`.
-class Radbas::Framework::WebSocketAction
-  include Action
+class Radbas::Framework::WebSockets::Action
+  include Radbas::Framework::Action
 
-  private alias WebSocket = HTTP::WebSocket
+  private alias Protocol = HTTP::WebSocket::Protocol
 
-  def initialize(@socket_handler : SocketHandlerLike)
+  def initialize(@socket_handler : SocketHandlerLike, @heartbeat : Time::Span? = 30.seconds)
   end
 
   def call(context : Context) : Nil
@@ -15,11 +15,11 @@ class Radbas::Framework::WebSocketAction
     response = context.response
 
     version = request.headers["Sec-WebSocket-Version"]?
-    unless upgrade_request?(request) && version == WebSocket::Protocol::VERSION
+    unless upgrade_request?(request) && version == Protocol::VERSION
       raise HTTPError.new(:upgrade_required, headers: HTTP::Headers{
         "Upgrade"               => "websocket",
         "Connection"            => "Upgrade",
-        "Sec-WebSocket-Version" => WebSocket::Protocol::VERSION,
+        "Sec-WebSocket-Version" => Protocol::VERSION,
       })
     end
 
@@ -31,9 +31,9 @@ class Radbas::Framework::WebSocketAction
     response.status = :switching_protocols
     response.headers["Upgrade"] = "websocket"
     response.headers["Connection"] = "Upgrade"
-    response.headers["Sec-WebSocket-Accept"] = WebSocket::Protocol.key_challenge(key)
+    response.headers["Sec-WebSocket-Accept"] = Protocol.key_challenge(key)
     response.upgrade do |io|
-      socket = WebSocket.new(io, sync_close: false)
+      socket = Socket.new(io, @heartbeat)
       @socket_handler.call(socket, context)
       socket.run
     end
