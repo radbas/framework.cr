@@ -1,12 +1,12 @@
-require "../spec_helper"
+require "../../spec_helper"
 
 private def error_app(exception : Exception, show_details = false, &before : Context ->) : Radbas::Application
-  handler = Radbas::CommonErrorHandler.new(Log.for("spec"), show_details)
-  action = ->(context : Context) do
-    before.call(context)
-    raise exception
+  build_app(spec_error_handler(show_details)) do |builder|
+    builder.add do |context, _delegate|
+      before.call(context)
+      raise exception
+    end
   end
-  Radbas::Application.new([Radbas::ErrorHandlerMiddleware.new(handler)] of Radbas::MiddlewareLike, action)
 end
 
 private def error_app(exception : Exception, show_details = false) : Radbas::Application
@@ -97,8 +97,11 @@ describe Radbas::CommonErrorHandler do
     response.body.should_not contain "partial"
   end
 
-  it "sends no body for HEAD" do
-    run_raw(error_app(Radbas::HTTPError.new(:not_found)), "HEAD", "/").should end_with "\r\n\r\n"
+  it "sends no body for HEAD, but its length" do
+    app = error_app(Radbas::HTTPError.new(:not_found))
+    head = run_raw(app, "HEAD", "/")
+    head.should end_with "\r\n\r\n"
+    head.should contain "Content-Length: #{run(app, "GET", "/").body.bytesize}\r\n"
   end
 
   it "leaves responses alone that were already sent" do

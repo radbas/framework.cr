@@ -1,16 +1,23 @@
 # Serves an application with `HTTP::Server` and closes it gracefully on interrupt or termination.
+#
+# *log_requests* logs each request with `HTTP::LogHandler`.
 class Radbas::ApplicationServer
-  def initialize(@application : HTTP::Handler, @logger : ::Log = Log)
+  def initialize(@application : HTTP::Handler, *, @logger : ::Log = Log, @log_requests = false)
   end
 
-  private getter server : HTTP::Server { HTTP::Server.new([HeadHandler.new, @application]) }
+  private getter server : HTTP::Server do
+    handlers = [] of HTTP::Handler
+    handlers << HTTP::LogHandler.new(@logger) if @log_requests
+    handlers << @application
+    HTTP::Server.new(handlers)
+  end
 
   def bind(uri : String) : self
     server.bind(uri)
     self
   end
 
-  def bind(host : String, port : Int32, reuse_port = false) : self
+  def bind(host : String, port : Int32, *, reuse_port = false) : self
     server.bind_tcp(host, port, reuse_port)
     self
   end

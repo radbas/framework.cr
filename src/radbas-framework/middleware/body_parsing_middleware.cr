@@ -1,22 +1,23 @@
 # Parses JSON (including `application/*+json`), URL encoded and multipart bodies into `Context#body`.
 #
-# Uploaded files go to `Context#files` and are deleted after the request.
+# Uploaded files go to `Context#files` and are deleted after the request, also when parsing fails.
 # Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`.
 class Radbas::BodyParsingMiddleware
   include Middleware
 
-  def initialize(@max_size : Int64 = 8_i64 * 1024 * 1024)
+  def initialize(*, @max_size : Int64 = 8_i64 * 1024 * 1024)
   end
 
   def call(context : Context, delegate : Next) : Nil
-    parse(context)
+    tempfiles = [] of String
+    parse(context, tempfiles)
     delegate.call(context)
   ensure
     # the action may have moved them
-    context.files.each_value { |file| File.delete?(file.path) }
+    tempfiles.try &.each { |path| File.delete?(path) }
   end
 
-  private def parse(context : Context) : Nil
+  private def parse(context : Context, tempfiles : Array(String)) : Nil
     request = context.request
     return unless (body = request.body) && (content_type = request.headers["Content-Type"]?)
     raise HTTPError.new(:payload_too_large) if (request.content_length || 0) > @max_size
@@ -30,7 +31,7 @@ class Radbas::BodyParsingMiddleware
     when "application/x-www-form-urlencoded"
       context.body = URI::Params.parse(read(io))
     when "multipart/form-data"
-      parse_multipart(context, io, media_type["boundary"]?)
+      parse_multipart(context, io, media_type["boundary"]?, tempfiles)
     end
   rescue ex : JSON::ParseException | HTTP::FormData::Error | MIME::Error | MIME::Multipart::Error
     raise HTTPError.new(:payload_too_large) if io.try(&.read_remaining.zero?)
@@ -43,16 +44,26 @@ class Radbas::BodyParsingMiddleware
     data
   end
 
-  private def parse_multipart(context : Context, io : IO, boundary : String?) : Nil
+  private def parse_multipart(context : Context, io : IO, boundary : String?, tempfiles : Array(String)) : Nil
     raise HTTP::FormData::Error.new("Missing boundary") unless boundary
     params = context.body = URI::Params.new
     HTTP::FormData.parse(io, boundary) do |part|
-      if part.filename
-        context.files[part.name]?.try { |file| File.delete?(file.path) }
-        context.files[part.name] = File.tempfile("upload") { |file| IO.copy(part.body, file) }
+      if filename = part.filename
+        context.files.add(part.name, store(part, filename, tempfiles))
       else
         params.add(part.name, part.body.gets_to_end)
       end
     end
+  end
+
+  # Copies the part into a temporary file. The file is tracked before copying,
+  # so it is deleted even if the body is too large or the client goes away.
+  private def store(part : HTTP::FormData::Part, filename : String, tempfiles : Array(String)) : UploadedFile
+    tempfile = File.tempfile("upload-", nil)
+    tempfiles << tempfile.path
+    size = IO.copy(part.body, tempfile)
+    UploadedFile.new(tempfile.path, filename, part.headers["Content-Type"]?, size)
+  ensure
+    tempfile.try(&.close)
   end
 end

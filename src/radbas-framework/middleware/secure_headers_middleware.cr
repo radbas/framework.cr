@@ -1,23 +1,27 @@
-# Adds common security headers to every response.
+# Adds common security headers to every response. Pass `nil` to leave one out.
 class Radbas::SecureHeadersMiddleware
   include Middleware
 
   def initialize(
-    @content_type_options = "nosniff",
-    @strict_transport_security = "max-age=31536000; includeSubDomains",
-    @frame_options = "SAMEORIGIN",
-    @xss_protection = "0",
-    @referrer_policy = "no-referrer",
+    *,
+    content_type_options : String? = "nosniff",
+    strict_transport_security : String? = "max-age=31536000; includeSubDomains",
+    frame_options : String? = "SAMEORIGIN",
+    xss_protection : String? = "0",
+    referrer_policy : String? = "no-referrer",
   )
+    @headers = HTTP::Headers.new
+    {
+      "X-Content-Type-Options"    => content_type_options,
+      "Strict-Transport-Security" => strict_transport_security,
+      "X-Frame-Options"           => frame_options,
+      "X-XSS-Protection"          => xss_protection,
+      "Referrer-Policy"           => referrer_policy,
+    }.each { |key, value| @headers[key] = value if value }
   end
 
   def call(context : Context, delegate : Next) : Nil
-    headers = context.response.headers
-    headers["X-Content-Type-Options"] = @content_type_options
-    headers["Strict-Transport-Security"] = @strict_transport_security
-    headers["X-Frame-Options"] = @frame_options
-    headers["X-XSS-Protection"] = @xss_protection
-    headers["Referrer-Policy"] = @referrer_policy
+    context.response.headers.merge!(@headers)
     delegate.call(context)
   end
 end

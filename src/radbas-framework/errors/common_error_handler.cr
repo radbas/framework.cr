@@ -12,14 +12,10 @@
 class Radbas::CommonErrorHandler
   include ErrorHandler
 
-  def initialize(@logger : ::Log = Log, @show_details = false)
+  def initialize(*, @logger : ::Log = Log, @show_details = false)
   end
 
   def call(context : Context, exception : Exception) : Nil
-    if exception.is_a?(HTTP::Server::ClientError)
-      return @logger.debug(exception: exception.cause) { exception.message }
-    end
-
     status = exception.is_a?(HTTPError) ? exception.status : HTTP::Status::INTERNAL_SERVER_ERROR
     @logger.error(exception: exception) { "Unhandled exception" } if status.server_error?
 
@@ -27,13 +23,9 @@ class Radbas::CommonErrorHandler
     # too late for an error response, the client gets a truncated one
     return if response.closed? || response.headers_sent?
 
-    reset(response)
     response.status = status
     response.headers.merge!(exception.headers) if exception.is_a?(HTTPError)
     response.content_type = "application/problem+json"
-    # the reset dropped the output of `HeadHandler`
-    return if context.request.ignore_body?
-
     write_problem(response, exception, status, context.request.path)
   end
 
@@ -60,15 +52,5 @@ class Radbas::CommonErrorHandler
         end
       end
     end
-  end
-
-  # Clears the response, but keeps CORS headers, otherwise browsers hide the error from scripts.
-  private def reset(response : Response) : Nil
-    headers = response.headers.select do |key, _|
-      key = key.downcase
-      key.starts_with?("access-control-") || key == "vary"
-    end
-    response.reset
-    headers.each { |key, values| response.headers[key] = values }
   end
 end

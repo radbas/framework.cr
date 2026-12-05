@@ -4,13 +4,12 @@ require "../src/radbas-framework"
 
 alias Context = Radbas::Context
 
-# Runs a request through *handler* behind a `Radbas::HeadHandler`, like `Radbas::ApplicationServer` does,
-# and returns the raw response.
+# Runs a request through *handler* and returns the raw response.
 def run_raw(handler : HTTP::Handler, method : String, path : String, headers = HTTP::Headers.new, body : String? = nil) : String
   io = IO::Memory.new
   response = HTTP::Server::Response.new(io)
   context = HTTP::Server::Context.new(HTTP::Request.new(method, path, headers, body), response)
-  Radbas::HeadHandler.new.tap(&.next = handler).call(context)
+  handler.call(context)
   response.close
   io.to_s
 end
@@ -21,10 +20,14 @@ def run(handler : HTTP::Handler, method : String, path : String, headers = HTTP:
 end
 
 # Builds an application from the routes and middleware configured in the block.
-def build_app(& : Radbas::ApplicationBuilder ->) : Radbas::Application
-  builder = Radbas::ApplicationBuilder.new(Log.for("spec"))
+def build_app(error_handler : Radbas::ErrorHandler = spec_error_handler, & : Radbas::ApplicationBuilder ->) : Radbas::Application
+  builder = Radbas::ApplicationBuilder.new(error_handler: error_handler)
   yield builder
   builder.build
+end
+
+def spec_error_handler(show_details = false) : Radbas::CommonErrorHandler
+  Radbas::CommonErrorHandler.new(logger: Log.for("spec"), show_details: show_details)
 end
 
 def text(body : String) : Radbas::Next
@@ -33,7 +36,7 @@ end
 
 # Serves *handler* on a free local port while the block runs.
 def with_server(handler : HTTP::Handler, & : Socket::IPAddress ->) : Nil
-  server = HTTP::Server.new([Radbas::HeadHandler.new, handler])
+  server = HTTP::Server.new(handler)
   address = server.bind_unused_port
   spawn server.listen
   begin

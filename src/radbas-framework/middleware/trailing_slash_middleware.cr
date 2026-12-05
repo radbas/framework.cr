@@ -4,7 +4,7 @@
 class Radbas::TrailingSlashMiddleware
   include Middleware
 
-  def initialize(@trailing_slash = false)
+  def initialize(*, @trailing_slash = false)
   end
 
   def call(context : Context, delegate : Next) : Nil

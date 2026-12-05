@@ -1,7 +1,10 @@
 require "../../spec_helper"
 
 private def slash_app(trailing_slash = false) : Radbas::Application
-  Radbas::Application.new([Radbas::TrailingSlashMiddleware.new(trailing_slash)] of Radbas::MiddlewareLike, text("ok"))
+  build_app do |builder|
+    builder.add Radbas::TrailingSlashMiddleware.new(trailing_slash: trailing_slash)
+    builder.add { |context, _delegate| context.response.print "ok" }
+  end
 end
 
 describe Radbas::TrailingSlashMiddleware do

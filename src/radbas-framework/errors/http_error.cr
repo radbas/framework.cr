@@ -27,6 +27,7 @@ class Radbas::HTTPError < Exception
   def initialize(
     @status : HTTP::Status,
     message : String? = nil,
+    *,
     @headers = HTTP::Headers.new,
     cause : Exception? = nil,
     type : String? = nil,

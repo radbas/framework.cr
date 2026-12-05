@@ -1,4 +1,4 @@
-require "../spec_helper"
+require "../../spec_helper"
 
 private def handshake(key = "dGhlIHNhbXBsZSBub25jZQ==") : HTTP::Headers
   HTTP::Headers{
@@ -12,9 +12,9 @@ end
 
 describe Radbas::WebSocketAction do
   app = build_app do |builder|
-    builder.ws "/socket", ->(socket : HTTP::WebSocket, _context : Context) {
+    builder.ws "/socket" do |socket, _context|
       socket.on_message { |message| socket.send("echo #{message}") }
-    }
+    end
   end
 
   it "accepts the handshake" do

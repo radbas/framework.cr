@@ -1,3 +1,4 @@
+# :nodoc:
 # Accepts a websocket handshake (RFC 6455, 4.2) and hands the connection to the socket handler.
 #
 # Requests without `Upgrade: websocket` get `426 Upgrade Required`.

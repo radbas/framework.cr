@@ -20,25 +20,20 @@ Small and flexible HTTP framework for Crystal, built on [radbas/routing.cr](http
 require "radbas-framework"
 
 builder = Radbas::ApplicationBuilder.new
-# Radbas::Context is an alias for HTTP::Server::Context
-builder.get "/", ->(context : Radbas::Context) {
+builder.get "/" do |context|
   context.response.print "Hello World"
-}
+end
 
 app = builder.build
-Radbas::ApplicationServer.new(app).bind("0.0.0.0", 8080).listen
+Radbas::ApplicationServer.new(app, log_requests: true).bind("0.0.0.0", 8080).listen
 ```
 
-`Radbas::Application` is an `HTTP::Handler`, so it also works with `HTTP::Server` directly.
-Put a `Radbas::HeadHandler` in front of it, so `HEAD` responses carry no body (`ApplicationServer` does this):
-
-```crystal
-HTTP::Server.new([Radbas::HeadHandler.new, app]).listen(8080)
-```
+`Radbas::Context` is `HTTP::Server::Context`. `Radbas::Application` is an `HTTP::Handler`, so it also works with
+`HTTP::Server` directly: `HTTP::Server.new(app).listen(8080)`.
 
 ### Routes
 
-Anything that satisfies `Radbas::ActionLike` is an action: a `Proc(Radbas::Context, Nil)` or a `Radbas::Action`.
+An action is a block, or an object including `Radbas::Action`:
 
 ```crystal
 class ShowUser
@@ -50,31 +45,28 @@ class ShowUser
 end
 
 builder.get "/users/:id:d", ShowUser.new, name: "user"
-# also head, post, put, patch, delete, options and map(method, path, action)
+# also head, post, put, patch, delete, options and map(["GET", "POST"], path, action)
 
 builder.group "/api" do |api|
-  api.add AuthMiddleware.new # runs for all routes of the group
+  api.add AuthMiddleware.new # runs for all routes of the group and its subgroups
   api.get "/items", ListItems.new
 end
 
 # server-sent events
-builder.sse "/events", ->(stream : Radbas::ServerSentEvents::Stream, context : Radbas::Context) {
-  stream.send(["hello"], event: "greeting")
-}
+builder.sse "/events" do |stream, context|
+  stream.send("hello", event: "greeting")
+end
 
 # websocket
-builder.ws "/socket", ->(socket : HTTP::WebSocket, context : Radbas::Context) {
+builder.ws "/socket" do |socket, context|
   socket.on_message { |message| socket.send(message) }
-}
+end
 ```
 
 See [routing.cr](https://github.com/radbas/routing.cr#routes) for the path syntax. Named routes are built with the router:
 
 ```crystal
-router = Radbas::Routing::Router(Radbas::Action).new
-builder = Radbas::ApplicationBuilder.new(router: router)
-builder.get "/users/:id:d", ShowUser.new, name: "user"
-router.build("user", {id: 42}) # => "/users/42"
+builder.router.build("user", {id: 42}) # => "/users/42"
 ```
 
 Requests to unknown paths get `404`, wrong methods `405` with an `Allow` header. `HEAD` uses the `GET` route and
@@ -82,8 +74,7 @@ Requests to unknown paths get `404`, wrong methods `405` with an `Allow` header.
 
 ### Middleware
 
-Anything that satisfies `Radbas::MiddlewareLike` is middleware: a `Proc(Radbas::Context, Radbas::Next, Nil)` or a
-`Radbas::Middleware`. A stdlib `HTTP::Handler` can be added as well.
+Middleware is a block, an object including `Radbas::Middleware`, or a stdlib `HTTP::Handler`:
 
 ```crystal
 class TimingMiddleware
@@ -98,18 +89,37 @@ end
 
 builder.add TimingMiddleware.new
 builder.add HTTP::CompressHandler.new
+builder.add do |context, delegate|
+  delegate.call(context)
+end
 ```
 
-Global middleware runs in the order it was added. `build` completes the chain:
+Middleware added to the builder runs for every request in the order it was added, before routing. Then the matched
+route runs with the middleware of its groups, outer groups first.
 
-1. `add_request_logger_middleware`: logs each request, not added by default
-2. `add_error_handler_middleware`: turns exceptions into responses, added right after the logger if not added explicitly
-3. your middleware
-4. `add_routing_middleware`: matches the route, added last if not added explicitly
-5. the route's group middleware and action
+Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, size limit), `CORSMiddleware`,
+`SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
 
-Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart, size limit), `CORSMiddleware`,
-`SecureHeadersMiddleware`, `TrailingSlashMiddleware`, `PerformanceMiddleware`.
+```crystal
+builder.add Radbas::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
+builder.add Radbas::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
+
+builder.post "/photos" do |context|
+  context.files.fetch_all("photos").each do |file| # also context.files["avatar"] for the first one
+    File.rename(file.path, "uploads/#{UUID.random}") # uploads are deleted after the request
+  end
+end
+```
+
+### Per-request data
+
+Reopen the context to add typed properties, e.g. set by an authentication middleware:
+
+```crystal
+class HTTP::Server::Context
+  property current_user : User?
+end
+```
 
 ### Errors
 
@@ -151,8 +161,11 @@ Other exceptions become a `500` without their message. `show_details` adds `deta
 to them. Never enable it in production:
 
 ```crystal
-builder.add_error_handler_middleware(Radbas::CommonErrorHandler.new(show_details: true))
+builder = Radbas::ApplicationBuilder.new(error_handler: Radbas::CommonErrorHandler.new(show_details: true))
 ```
+
+For other responses, pass an object including `Radbas::ErrorHandler`. The response is cleared before it is called,
+CORS headers are kept.
 
 ## Contributing
 

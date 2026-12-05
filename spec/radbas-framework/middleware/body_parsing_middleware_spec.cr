@@ -1,15 +1,34 @@
 require "../../spec_helper"
 
 private def parsing_app(max_size = 1024_i64, &action : Context ->) : Radbas::Application
-  middleware = [
-    Radbas::ErrorHandlerMiddleware.new(Radbas::CommonErrorHandler.new(Log.for("spec"))),
-    Radbas::BodyParsingMiddleware.new(max_size),
-  ] of Radbas::MiddlewareLike
-  Radbas::Application.new(middleware, ->(context : Context) { action.call(context) })
+  build_app do |builder|
+    builder.add Radbas::BodyParsingMiddleware.new(max_size: max_size)
+    builder.add { |context, _delegate| action.call(context) }
+  end
 end
 
 private def content_type(type = "application/json") : HTTP::Headers
   HTTP::Headers{"Content-Type" => type}
+end
+
+# A request body whose connection breaks after *size* bytes.
+private class BrokenIO < IO
+  def initialize(data : String, @size : Int32)
+    @io = IO::Memory.new(data)
+  end
+
+  def read(slice : Bytes) : Int32
+    raise IO::Error.new("Connection reset") if @io.pos >= @size
+    @io.read(slice[0, Math.min(slice.size, @size - @io.pos)])
+  end
+
+  def write(slice : Bytes) : Nil
+    raise NotImplementedError.new("write")
+  end
+end
+
+private def tempfile_count : Int32
+  Dir.children(Dir.tempdir).count(&.starts_with?("upload-"))
 end
 
 describe Radbas::BodyParsingMiddleware do
@@ -30,15 +49,64 @@ describe Radbas::BodyParsingMiddleware do
       file = context.files["file"]
       path = file.path
       context.response.print "#{context.body.as(URI::Params)["name"]} #{File.read(path)}"
+      context.response.print " #{file.filename} #{file.content_type} #{file.size}"
     end
     io = IO::Memory.new
     HTTP::FormData.build(io, "boundary") do |form|
       form.field("name", "value")
-      form.file("file", IO::Memory.new("content"), HTTP::FormData::FileMetadata.new(filename: "a.txt"))
+      metadata = HTTP::FormData::FileMetadata.new(filename: "a.txt")
+      form.file("file", IO::Memory.new("content"), metadata, HTTP::Headers{"Content-Type" => "text/plain"})
     end
     response = run(app, "POST", "/", content_type(%(multipart/form-data; boundary="boundary")), io.to_s)
-    response.body.should eq "value content"
+    response.body.should eq "value content a.txt text/plain 7"
     File.exists?(path).should be_false
+  end
+
+  it "keeps several files of a field" do
+    names = [] of String
+    paths = [] of String
+    app = parsing_app do |context|
+      files = context.files.fetch_all("photos")
+      names = files.map(&.filename)
+      paths = files.map(&.path)
+      context.response.print context.files["photos"].filename
+    end
+    io = IO::Memory.new
+    HTTP::FormData.build(io, "boundary") do |form|
+      %w[a.jpg b.jpg].each do |filename|
+        form.file("photos", IO::Memory.new(filename), HTTP::FormData::FileMetadata.new(filename: filename))
+      end
+    end
+    run(app, "POST", "/", content_type(%(multipart/form-data; boundary="boundary")), io.to_s).body.should eq "a.jpg"
+    names.should eq ["a.jpg", "b.jpg"]
+    paths.none? { |path| File.exists?(path) }.should be_true
+  end
+
+  it "deletes the uploads of a rejected body" do
+    before = tempfile_count
+    app = parsing_app(512) { }
+    io = IO::Memory.new
+    HTTP::FormData.build(io, "boundary") do |form|
+      form.file("file", IO::Memory.new("x" * 4096), HTTP::FormData::FileMetadata.new(filename: "big.bin"))
+    end
+    response = run(app, "POST", "/", content_type(%(multipart/form-data; boundary="boundary")), io.to_s)
+    response.status.should eq HTTP::Status::PAYLOAD_TOO_LARGE
+    tempfile_count.should eq before
+  end
+
+  it "deletes the uploads of a broken connection" do
+    before = tempfile_count
+    io = IO::Memory.new
+    HTTP::FormData.build(io, "boundary") do |form|
+      form.file("file", IO::Memory.new("x" * 4096), HTTP::FormData::FileMetadata.new(filename: "big.bin"))
+    end
+    headers = content_type(%(multipart/form-data; boundary="boundary"))
+    request = HTTP::Request.new("POST", "/", headers, BrokenIO.new(io.to_s, 1024))
+    context = Context.new(request, HTTP::Server::Response.new(IO::Memory.new))
+    expect_raises(IO::Error) do
+      Radbas::BodyParsingMiddleware.new.call(context, ->(_context : Context) { })
+    end
+    tempfile_count.should eq before
   end
 
   it "rejects malformed bodies" do
