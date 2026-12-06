@@ -12,12 +12,12 @@ class Radbas::Framework::Dispatcher
   def call(context : Context) : Nil
     result = @router.match(context.request)
     if route = result.handler
-      context.params = result.params
+      # matches without params leave the lazy default
+      result.params?.try { |params| context.params = params }
       return route.call(context)
     end
 
-    allowed_methods = result.allowed_methods
-    raise HTTPError.new(:not_found) if allowed_methods.empty?
+    allowed_methods = result.allowed_methods? || raise HTTPError.new(:not_found)
 
     allow = (allowed_methods | ["OPTIONS"]).join(", ")
     unless context.request.method == "OPTIONS"
