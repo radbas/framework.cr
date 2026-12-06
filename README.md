@@ -203,6 +203,28 @@ builder = Radbas::Framework::ApplicationBuilder.new(error_handler: Radbas::Frame
 For other responses, pass an object including `Radbas::Framework::ErrorHandler`. The response is cleared before it is called,
 unless it was already sent, CORS headers are kept.
 
+### Testing
+
+`radbas-framework/spec` adds a `TestClient`, which runs requests through an application in memory, without a server.
+It works with any test library:
+
+```crystal
+require "spec"
+require "radbas-framework/spec"
+
+describe "users" do
+  client = Radbas::Framework::TestClient.new(build_app) # your application
+
+  it "creates a user" do
+    response = client.post("/users", HTTP::Headers{"Content-Type" => "application/json"}, %({"name":"Ada"}))
+    response.status.should eq HTTP::Status::CREATED
+  end
+end
+```
+
+Requests go to `#request(method, path, headers, body)` or `#get`, `#head`, `#post`, `#put`, `#patch`, `#delete` and `#options`, and return an
+`HTTP::Client::Response`. Server-sent events and websockets need a real connection, serve them with `HTTP::Server` instead.
+
 ## Contributing
 
 1. Fork it (<https://github.com/radbas/framework.cr/fork>)

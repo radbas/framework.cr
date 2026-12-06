@@ -1,6 +1,5 @@
-require "http/client"
 require "spec"
-require "../src/radbas-framework"
+require "../src/radbas-framework/spec"
 
 alias Context = Radbas::Framework::Context
 
@@ -15,8 +14,7 @@ def run_raw(handler : HTTP::Handler, method : String, path : String, headers = H
 end
 
 def run(handler : HTTP::Handler, method : String, path : String, headers = HTTP::Headers.new, body : String? = nil) : HTTP::Client::Response
-  raw = run_raw(handler, method, path, headers, body)
-  HTTP::Client::Response.from_io(IO::Memory.new(raw), ignore_body: method == "HEAD")
+  Radbas::Framework::TestClient.new(handler).request(method, path, headers, body)
 end
 
 # Builds an application from the routes and middleware configured in the block.
