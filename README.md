@@ -99,6 +99,10 @@ builder.get("/hello") { |context| context.response.html("<h1>Hello</h1>") }     
 builder.get("/old") { |context| context.response.redirect("/new", :moved_permanently) }
 ```
 
+The response is buffered, the helpers never flush it. A body that fits in the buffer is sent with a `Content-Length`
+when the action returns, a larger one is streamed chunked as the buffer fills. Call `context.response.flush` to send
+what was written so far right away.
+
 ### Middleware
 
 Middleware is a block, an object including `Radbas::Framework::Middleware`, or a stdlib `HTTP::Handler`:
