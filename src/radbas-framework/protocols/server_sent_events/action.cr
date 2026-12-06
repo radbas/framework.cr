@@ -15,7 +15,13 @@ class Radbas::Framework::ServerSentEvents::Action
     stream = Stream.new(response, @heartbeat)
     # sends the headers, so the client knows the stream is open
     stream.comment
-    @stream_handler.call(stream, context)
-    stream.run
+    begin
+      @stream_handler.call(stream, context)
+      stream.run
+    rescue ex : IO::Error
+      raise ex unless stream.closed?
+      # a send after the client went away, nothing left to answer
+      Log.debug(exception: ex) { "Event stream closed" }
+    end
   end
 end

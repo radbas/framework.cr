@@ -61,6 +61,32 @@ describe Radbas::Framework::ServerSentEvents do
     end
   end
 
+  it "ends quietly when the handler sends after the client went away" do
+    log = ::Log::MemoryBackend.new
+    ::Log.setup(:debug, log)
+    finished = Channel(Nil).new(1)
+    app = build_app do |builder|
+      builder.sse "/events", heartbeat: nil do |stream, _context|
+        loop { stream.send("x" * 1024); sleep 1.millisecond }
+      ensure
+        finished.send(nil)
+      end
+    end
+    with_server(app) do |address|
+      socket = TCPSocket.new(address.address, address.port)
+      socket << "GET /events HTTP/1.1\r\nHost: localhost\r\n\r\n"
+      socket.flush
+      socket.gets
+      socket.close
+      finished.receive
+      sleep 10.milliseconds
+    end
+    log.entries.map(&.severity).should_not contain ::Log::Severity::Error
+    log.entries.map(&.message).should contain "Event stream closed"
+  ensure
+    ::Log.setup(:none)
+  end
+
   it "streams events" do
     app = build_app do |builder|
       builder.sse "/events" do |stream, _context|

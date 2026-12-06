@@ -19,8 +19,12 @@ class Radbas::Framework::ServerSentEvents::Stream
   def on_close(&@on_close : ->) : Nil
   end
 
-  # Sends *message*. Raises `IO::Error` if it was not sent, because the stream is closed
-  # or the client went away, which closes it.
+  # Sends *message*. Raises `IO::Error` if the stream is closed, or if the write fails
+  # because the client went away, which closes it.
+  #
+  # A disconnect is only noticed on a failed write, which can take a few writes, as the
+  # operating system buffers them. Returning does not mean the client received the message.
+  # An `IO::Error` raised in the handler of a closed stream ends the request quietly.
   def send(message : Message) : Nil
     raise IO::Error.new("Closed stream") unless write { |io| message.to_s(io) }
   end
