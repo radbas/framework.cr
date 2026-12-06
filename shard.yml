@@ -1,5 +1,5 @@
 name: radbas-framework
-version: 0.6.0
+version: 0.7.0
 description: Small and flexible HTTP framework.
 repository: https://github.com/radbas/framework.cr
 
