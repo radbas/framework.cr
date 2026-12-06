@@ -21,7 +21,7 @@ require "radbas-framework"
 
 builder = Radbas::Framework::ApplicationBuilder.new
 builder.get "/" do |context|
-  context.response.print "Hello World"
+  context.response.text "Hello World"
 end
 
 app = builder.build
@@ -40,7 +40,7 @@ class ShowUser
   include Radbas::Framework::Action
 
   def call(context : Radbas::Framework::Context) : Nil
-    context.response.print "User #{context.params["id"]}"
+    context.response.text "User #{context.params["id"]}"
   end
 end
 
@@ -83,6 +83,21 @@ end
 
 Requests to unknown paths get `404`, wrong methods `405` with an `Allow` header. `HEAD` uses the `GET` route and
 `OPTIONS` is answered with the allowed methods, unless a route for them exists.
+
+### Responses
+
+`context.response` is the stdlib `HTTP::Server::Response`, so `print`, `redirect` and the rest work as usual. For the common
+cases it has helpers that set the content type and optionally the status:
+
+```crystal
+builder.post "/users" do |context|
+  context.response.json({id: 42}, status: :created) # application/json, uses to_json
+end
+
+builder.get("/robots.txt") { |context| context.response.text("User-agent: *") } # text/plain; charset=utf-8
+builder.get("/hello") { |context| context.response.html("<h1>Hello</h1>") }       # text/html; charset=utf-8
+builder.get("/old") { |context| context.response.redirect("/new", :moved_permanently) }
+```
 
 ### Middleware
 
