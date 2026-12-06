@@ -31,6 +31,13 @@ describe HTTP::Server::Response do
       response.headers["Content-Type"].should eq "text/plain; charset=utf-8"
       response.body.should eq "gone"
     end
+
+    it "sends the content length" do
+      app = build_app(&.get("/", &.response.text("gone")))
+      response = run(app, "GET", "/")
+      response.headers["Content-Length"]?.should eq "4"
+      response.headers["Transfer-Encoding"]?.should be_nil
+    end
   end
 
   describe "#html" do
@@ -39,6 +46,13 @@ describe HTTP::Server::Response do
       response = run(app, "GET", "/")
       response.headers["Content-Type"].should eq "text/html; charset=utf-8"
       response.body.should eq "<p>hi</p>"
+    end
+
+    it "sends the content length" do
+      app = build_app(&.get("/", &.response.html("<p>hi</p>")))
+      response = run(app, "GET", "/")
+      response.headers["Content-Length"]?.should eq "<p>hi</p>".bytesize.to_s
+      response.headers["Transfer-Encoding"]?.should be_nil
     end
   end
 
