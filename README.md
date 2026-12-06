@@ -69,7 +69,8 @@ See [routing.cr](https://github.com/radbas/routing.cr#routes) for the path synta
 builder.router.build("user", {id: 42}) # => "/users/42"
 ```
 
-Streams and sockets are safe to send to from any fiber. An event stream sends a comment after 15 seconds without
+Streams and sockets are safe to send to from any fiber. `stream.send` raises `IO::Error` once the stream is closed,
+and `on_close` is called when it closes. An event stream sends a comment after 15 seconds without
 other writes, so proxies keep the connection open and disconnected clients are noticed. A websocket pings the client
 every 30 seconds and drops it if it does not answer, calling `on_close`. Both are set with `heartbeat:`, `nil`
 disables them:
@@ -122,6 +123,15 @@ builder.post "/photos" do |context|
 end
 ```
 
+Parsed bodies are in `context.json` (JSON) and `context.form` (URL encoded and multipart fields):
+
+```crystal
+builder.post "/users" do |context|
+  context.json.try(&.["name"]?) # JSON::Any?
+  context.form.try(&.["name"]?) # String?
+end
+```
+
 ### Per-request data
 
 Reopen the context to add typed properties, e.g. set by an authentication middleware:
@@ -147,8 +157,8 @@ raise Radbas::Framework::HTTPError.new(:unauthorized, headers: HTTP::Headers{"WW
 ```
 
 The message becomes `detail` and is left out if none was given. `instance` is the request path without the query string.
-Pass `type` and `title` for problem types of your own. With the default type `about:blank`, `title` is always the
-status description:
+Pass `type` and `title` for problem types of your own. With the default type `about:blank`, `title` is the
+status description, so `title` requires a `type` (`ArgumentError` otherwise):
 
 ```crystal
 raise Radbas::Framework::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
@@ -176,7 +186,7 @@ builder = Radbas::Framework::ApplicationBuilder.new(error_handler: Radbas::Frame
 ```
 
 For other responses, pass an object including `Radbas::Framework::ErrorHandler`. The response is cleared before it is called,
-CORS headers are kept.
+unless it was already sent, CORS headers are kept.
 
 ## Contributing
 
