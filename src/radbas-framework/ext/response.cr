@@ -11,7 +11,7 @@ class HTTP::Server::Response
   # ```
   def json(value, *, status : HTTP::Status? = nil) : Nil
     respond("application/json", status)
-    value.to_json(self)
+    value.to_json(Radbas::Framework::UnflushedOutput.new(self))
   end
 
   # Writes *body* as plain text, with *status* if given.

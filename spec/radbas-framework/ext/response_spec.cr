@@ -10,6 +10,13 @@ describe HTTP::Server::Response do
       response.body.should eq %({"id":1,"name":"a"})
     end
 
+    it "sends the content length" do
+      app = build_app(&.get("/", &.response.json({id: 1})))
+      response = run(app, "GET", "/")
+      response.headers["Content-Length"]?.should eq %({"id":1}).bytesize.to_s
+      response.headers["Transfer-Encoding"]?.should be_nil
+    end
+
     it "sets the status" do
       app = build_app(&.post("/") { |context| context.response.json({id: 1}, status: :created) })
       run(app, "POST", "/").status.should eq HTTP::Status::CREATED
