@@ -1,0 +1,11 @@
+name: radbas-framework-bench
+version: 0.0.0
+
+dependencies:
+  radbas-framework:
+    path: ..
+  kemal:
+    github: kemalcr/kemal
+    version: ~> 1.14
+
+crystal: ">= 1.19.0, < 2.0.0"

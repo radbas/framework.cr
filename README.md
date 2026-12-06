@@ -225,6 +225,30 @@ end
 Requests go to `#request(method, path, headers, body)` or `#get`, `#head`, `#post`, `#put`, `#patch`, `#delete` and `#options`, and return an
 `HTTP::Client::Response`. Server-sent events and websockets need a real connection, serve them with `HTTP::Server` instead.
 
+## Performance
+
+Routing and middleware add little on top of the stdlib `HTTP::Server`: middleware chains are linked once when the
+application is built, routes without params are found with one hash lookup, and a request to such a route allocates
+nothing beyond what the stdlib server allocates itself.
+
+Requests per second with `wrk -t4 -c64 -d10s`, everything on one machine (Intel i7-1068NG7, 8 threads), Crystal 1.22.3,
+single-threaded servers built with `--release`. Runs vary by about 5%:
+
+| server | /plaintext | /json | /users/42 | /chain |
+|---|---:|---:|---:|---:|
+| stdlib `HTTP::Server`, hand-written dispatch | 110845 | 108010 | 114717 | 113460 |
+| radbas-framework | 111012 | 102270 | 105198 | 110071 |
+| Kemal 1.15.0 | 101071 | 93721 | 94432 | 102264 |
+
+`/chain` passes 5 middleware that do nothing. To run it yourself:
+
+```sh
+cd bench
+shards install
+./run.sh                         # requests per second, needs wrk
+crystal run --release alloc.cr   # bytes allocated per request, in process
+```
+
 ## Contributing
 
 1. Fork it (<https://github.com/radbas/framework.cr/fork>)
