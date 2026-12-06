@@ -16,41 +16,32 @@ class Radbas::Framework::CommonErrorHandler
   end
 
   def call(context : Context, exception : Exception) : Nil
-    status = exception.is_a?(HTTPError) ? exception.status : HTTP::Status::INTERNAL_SERVER_ERROR
-    @logger.error(exception: exception) { "Unhandled exception" } if status.server_error?
+    problem = exception.as?(HTTPError) ||
+              HTTPError.new(:internal_server_error, (exception.message if @show_details), cause: exception)
+    @logger.error(exception: exception) { "Unhandled exception" } if problem.status.server_error?
 
     response = context.response
     # too late for an error response, the client gets a truncated one
     return if response.closed? || response.headers_sent?
 
-    response.status = status
-    response.headers.merge!(exception.headers) if exception.is_a?(HTTPError)
+    response.status = problem.status
+    response.headers.merge!(problem.headers)
     response.content_type = "application/problem+json"
-    write_problem(response, exception, status, context.request.path)
-  end
-
-  private def write_problem(io : IO, exception : Exception, status : HTTP::Status, instance : String) : Nil
-    JSON.build(io) do |json|
+    JSON.build(response) do |json|
       json.object do
-        if exception.is_a?(HTTPError)
-          json.field "type", exception.type
-          json.field "title", exception.title
-          json.field "status", status.code
-          exception.detail.try { |detail| json.field "detail", detail }
-          json.field "instance", instance
-          exception.write_extensions(json)
-        else
-          json.field "type", HTTPError::ABOUT_BLANK
-          json.field "title", status.description
-          json.field "status", status.code
-          exception.message.try { |detail| json.field "detail", detail } if @show_details
-          json.field "instance", instance
-          if @show_details
-            json.field "exception", exception.class.name
-            json.field "backtrace", exception.backtrace? || [] of String
-          end
-        end
+        json.field "type", problem.type
+        json.field "title", problem.title
+        json.field "status", problem.status.code
+        problem.detail.try { |detail| json.field "detail", detail }
+        json.field "instance", context.request.path
+        problem.write_extensions(json)
+        write_details(json, exception) if @show_details && !exception.is_a?(HTTPError)
       end
     end
+  end
+
+  private def write_details(json : JSON::Builder, exception : Exception) : Nil
+    json.field "exception", exception.class.name
+    json.field "backtrace", exception.backtrace? || [] of String
   end
 end

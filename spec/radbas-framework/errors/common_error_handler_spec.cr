@@ -51,10 +51,8 @@ describe Radbas::Framework::CommonErrorHandler do
     body["status"].should eq 403
   end
 
-  it "ignores a given title for about:blank" do
-    body = JSON.parse(run(error_app(Radbas::Framework::HTTPError.new(:forbidden, title: "Out of credit")), "GET", "/").body)
-    body["type"].should eq "about:blank"
-    body["title"].should eq "Forbidden"
+  it "requires a type for a title" do
+    expect_raises(ArgumentError) { Radbas::Framework::HTTPError.new(:forbidden, title: "Out of credit") }
   end
 
   it "writes extension members next to the standard members" do

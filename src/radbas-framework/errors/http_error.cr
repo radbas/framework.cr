@@ -2,7 +2,7 @@
 #
 # `CommonErrorHandler` answers it with Problem Details (RFC 9457): *message* becomes `detail`,
 # *type* and *title* the members of the same name. With no *type* (`about:blank`), `title` is
-# always the status description. *headers* are sent with the error response,
+# the status description, so *title* requires a *type*. *headers* are sent with the error response,
 # e.g. `WWW-Authenticate` for `401` or `Allow` for `405`.
 #
 # ```
@@ -33,10 +33,11 @@ class Radbas::Framework::HTTPError < Exception
     type : String? = nil,
     title : String? = nil,
   )
+    raise ArgumentError.new("HTTPError title requires a type") if title && !type
     description = @status.description || @status.code.to_s
     @detail = message
     @type = type || ABOUT_BLANK
-    @title = @type == ABOUT_BLANK ? description : (title || description)
+    @title = title || description
     super(message || description, cause)
   end
 

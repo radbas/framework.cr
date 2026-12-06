@@ -11,7 +11,6 @@ class Radbas::Framework::Dispatcher
 
   def call(context : Context) : Nil
     result = @router.match(context.request)
-    context.route = result
     if route = result.handler
       context.params = result.params
       return route.call(context)

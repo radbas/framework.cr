@@ -19,10 +19,10 @@ class Radbas::Framework::ServerSentEvents::Stream
   def on_close(&@on_close : ->) : Nil
   end
 
-  # Sends *message*. Raises `IO::Error` if the stream is closed.
+  # Sends *message*. Raises `IO::Error` if it was not sent, because the stream is closed
+  # or the client went away, which closes it.
   def send(message : Message) : Nil
-    raise IO::Error.new("Closed stream") if closed?
-    write { |io| message.to_s(io) }
+    raise IO::Error.new("Closed stream") unless write { |io| message.to_s(io) }
   end
 
   # :ditto:
@@ -32,7 +32,6 @@ class Radbas::Framework::ServerSentEvents::Stream
 
   # Sends a comment, which clients ignore. Does nothing if the stream is closed.
   def comment(text : String = "") : Nil
-    return if closed?
     write do |io|
       text.split(/\r\n|\r|\n/) { |line| io << ": " << line << '\n' }
       io << '\n'
@@ -45,6 +44,7 @@ class Radbas::Framework::ServerSentEvents::Stream
     @on_close.try &.call
   end
 
+  # :nodoc:
   # Blocks until the stream is closed, sending heartbeats meanwhile. Called by the framework after the handler.
   def run : Nil
     unless heartbeat = @heartbeat
@@ -61,13 +61,17 @@ class Radbas::Framework::ServerSentEvents::Stream
     end
   end
 
-  private def write(& : IO ->) : Nil
+  # Returns whether it was written. Closes the stream if the client went away.
+  private def write(& : IO ->) : Bool
+    return false if closed?
     @mutex.synchronize do
       yield @io
       @io.flush
     end
     @written.set(true)
+    true
   rescue IO::Error | HTTP::Server::ClientError
     close
+    false
   end
 end

@@ -1,4 +1,4 @@
-# Parses JSON (including `application/*+json`), URL encoded and multipart bodies into `Context#body`.
+# Parses JSON (including `application/*+json`) into `Context#json`, URL encoded and multipart bodies into `Context#form`.
 #
 # Uploaded files go to `Context#files` and are deleted after the request, also when parsing fails.
 # Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`.
@@ -27,9 +27,9 @@ class Radbas::Framework::BodyParsingMiddleware
     media_type = MIME::MediaType.parse(content_type)
     case media_type.media_type
     when "application/json", .ends_with?("+json")
-      context.body = JSON.parse(read(io))
+      context.json = JSON.parse(read(io))
     when "application/x-www-form-urlencoded"
-      context.body = URI::Params.parse(read(io))
+      context.form = URI::Params.parse(read(io))
     when "multipart/form-data"
       parse_multipart(context, io, media_type["boundary"]?, tempfiles)
     end
@@ -46,12 +46,12 @@ class Radbas::Framework::BodyParsingMiddleware
 
   private def parse_multipart(context : Context, io : IO, boundary : String?, tempfiles : Array(String)) : Nil
     raise HTTP::FormData::Error.new("Missing boundary") unless boundary
-    params = context.body = URI::Params.new
+    form = context.form = URI::Params.new
     HTTP::FormData.parse(io, boundary) do |part|
       if filename = part.filename
         context.files.add(part.name, store(part, filename, tempfiles))
       else
-        params.add(part.name, part.body.gets_to_end)
+        form.add(part.name, part.body.gets_to_end)
       end
     end
   end

@@ -1,13 +1,11 @@
 # :nodoc:
-# A mapped route, runs the middleware of its group around the action.
+# A mapped route, runs the middleware of its groups around the action.
 #
-# Linked by `ApplicationBuilder#build`, so middleware added to the group after mapping still applies.
+# Linked by `ApplicationBuilder#build`, so middleware added to a group after mapping still applies.
 class Radbas::Framework::Route
   include Action
 
-  @pipeline : Pipeline
-
-  def initialize(@group : RouteGroup, @action : ActionLike)
+  def initialize(@action : ActionLike)
     @pipeline = Pipeline.new([] of MiddlewareLike, @action)
   end
 
@@ -15,8 +13,7 @@ class Radbas::Framework::Route
     @pipeline.call(context)
   end
 
-  # :nodoc:
-  def link : Nil
-    @pipeline = Pipeline.new(@group.middleware_chain, @action)
+  def link(middleware : Array(MiddlewareLike)) : Nil
+    @pipeline = Pipeline.new(middleware, @action)
   end
 end

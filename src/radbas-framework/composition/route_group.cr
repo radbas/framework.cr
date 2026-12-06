@@ -4,32 +4,33 @@ class Radbas::Framework::RouteGroup
   include MiddlewareCollector
   include RouteMapper
 
+  @routes = [] of Route
+  @groups = [] of RouteGroup
+
   # :nodoc:
-  def initialize(
-    @router : Routing::Router(Route),
-    @routes : Array(Route),
-    @prefix = "",
-    @parent : RouteGroup? = nil,
-  )
+  def initialize(@router : Routing::Router(Route), @prefix = "")
   end
 
   # :nodoc:
   def create_group(path : String) : RouteGroup
-    RouteGroup.new(@router, @routes, "#{@prefix}#{path}", self)
+    group = RouteGroup.new(@router, "#{@prefix}#{path}")
+    @groups << group
+    group
   end
 
   # :nodoc:
   def map_route(methods : Array(String), path : String, action : ActionLike, name : String?) : Nil
-    route = Route.new(self, action)
+    route = Route.new(action)
     @router.map(methods, "#{@prefix}#{path}", route, name: name)
     @routes << route
   end
 
   # :nodoc:
-  def middleware_chain : Array(MiddlewareLike)
-    # the parent groups first
-    chain = @parent.try(&.middleware_chain) || [] of MiddlewareLike
-    chain.concat(@middleware)
+  # Links the routes of the group and its subgroups, the middleware of outer groups first.
+  def link(outer : Array(MiddlewareLike)) : Nil
+    chain = outer + @middleware
+    @routes.each(&.link(chain))
+    @groups.each(&.link(chain))
   end
 
   private def route_group : RouteGroup

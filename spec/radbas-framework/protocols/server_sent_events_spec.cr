@@ -24,6 +24,18 @@ describe Radbas::Framework::ServerSentEvents do
       expect_raises(IO::Error) { stream.send("a") }
     end
 
+    it "closes and raises when the client went away" do
+      io = IO::Memory.new
+      stream = Radbas::Framework::ServerSentEvents::Stream.new(io)
+      closed = 0
+      stream.on_close { closed += 1 }
+      io.close
+      expect_raises(IO::Error) { stream.send("a") }
+      stream.closed?.should be_true
+      closed.should eq 1
+      stream.comment
+    end
+
     it "sends heartbeats only while idle" do
       io = IO::Memory.new
       stream = Radbas::Framework::ServerSentEvents::Stream.new(io, 20.milliseconds)

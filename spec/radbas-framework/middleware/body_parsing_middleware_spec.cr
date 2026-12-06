@@ -33,13 +33,13 @@ end
 
 describe Radbas::Framework::BodyParsingMiddleware do
   it "parses JSON" do
-    app = parsing_app { |context| context.response.print context.body.as(JSON::Any)["a"] }
+    app = parsing_app { |context| context.response.print context.json.try(&.["a"]) }
     run(app, "POST", "/", content_type, %({"a":1})).body.should eq "1"
     run(app, "POST", "/", content_type("application/merge-patch+json; charset=utf-8"), %({"a":2})).body.should eq "2"
   end
 
   it "parses URL encoded forms" do
-    app = parsing_app { |context| context.response.print context.body.as(URI::Params)["a"] }
+    app = parsing_app { |context| context.response.print context.form.try(&.["a"]) }
     run(app, "POST", "/", content_type("application/x-www-form-urlencoded"), "a=b+c").body.should eq "b c"
   end
 
@@ -48,7 +48,7 @@ describe Radbas::Framework::BodyParsingMiddleware do
     app = parsing_app do |context|
       file = context.files["file"]
       path = file.path
-      context.response.print "#{context.body.as(URI::Params)["name"]} #{File.read(path)}"
+      context.response.print "#{context.form.try(&.["name"])} #{File.read(path)}"
       context.response.print " #{file.filename} #{file.content_type} #{file.size}"
     end
     io = IO::Memory.new
