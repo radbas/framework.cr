@@ -8,7 +8,11 @@
 # ```
 # raise Radbas::Framework::HTTPError.new(:not_found)
 # raise Radbas::Framework::HTTPError.new(:bad_request, "missing name")
-# raise Radbas::Framework::HTTPError.new(:forbidden, "balance too low", type: "https://example.com/probs/out-of-credit", title: "Out of credit")
+# raise Radbas::Framework::HTTPError.new(
+#   :forbidden, "balance too low",
+#   type: "https://example.com/probs/out-of-credit",
+#   title: "Out of credit",
+# )
 # ```
 #
 # Subclasses add members to the body by overriding `#write_extensions`.

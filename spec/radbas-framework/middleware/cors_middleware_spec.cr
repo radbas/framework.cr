@@ -4,7 +4,11 @@ private ORIGIN = "https://example.com"
 
 describe Radbas::Framework::CORSMiddleware do
   app = build_app do |builder|
-    builder.add Radbas::Framework::CORSMiddleware.new(origins: ["HTTPS://Example.com", "https://other.example.com"], credentials: true, expose_headers: ["X-Total", "X-Page"])
+    builder.add Radbas::Framework::CORSMiddleware.new(
+      origins: ["HTTPS://Example.com", "https://other.example.com"],
+      credentials: true,
+      expose_headers: ["X-Total", "X-Page"],
+    )
     builder.get "/", &text("ok")
   end
 

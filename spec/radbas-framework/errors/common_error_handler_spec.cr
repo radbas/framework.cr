@@ -57,7 +57,16 @@ describe Radbas::Framework::CommonErrorHandler do
 
   it "writes extension members next to the standard members" do
     body = JSON.parse(run(error_app(ExtendedError.new), "GET", "/").body)
-    body.should eq JSON.parse(%({"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"invalid input","instance":"/","errors":[{"pointer":"#/total"}]}))
+    body.should eq JSON.parse(<<-JSON)
+      {
+        "type": "about:blank",
+        "title": "Unprocessable Entity",
+        "status": 422,
+        "detail": "invalid input",
+        "instance": "/",
+        "errors": [{"pointer": "#/total"}]
+      }
+      JSON
   end
 
   it "leaves the query string out of instance" do

@@ -28,7 +28,11 @@ class Radbas::Framework::TestClient
 
   {% for method in %w[GET HEAD POST PUT PATCH DELETE OPTIONS] %}
     # Sends a `{{ method.id }}` request, see `#request`.
-    def {{ method.downcase.id }}(path : String, headers : HTTP::Headers? = nil, body : (String | Bytes | IO)? = nil) : HTTP::Client::Response
+    def {{ method.downcase.id }}(
+      path : String,
+      headers : HTTP::Headers? = nil,
+      body : (String | Bytes | IO)? = nil,
+    ) : HTTP::Client::Response
       request({{ method }}, path, headers, body)
     end
   {% end %}

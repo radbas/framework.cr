@@ -54,7 +54,13 @@ module Radbas::Framework::RouteMapper
   end
 
   # :ditto:
-  def sse(path : String, *, name : String? = nil, heartbeat : Time::Span? = 15.seconds, &handler : ServerSentEvents::Stream, Context ->) : self
+  def sse(
+    path : String,
+    *,
+    name : String? = nil,
+    heartbeat : Time::Span? = 15.seconds,
+    &handler : ServerSentEvents::Stream, Context ->
+  ) : self
     map(["GET"], path, ServerSentEvents::Action.new(handler, heartbeat), name: name)
   end
 end

@@ -18,7 +18,10 @@ def run(handler : HTTP::Handler, method : String, path : String, headers = HTTP:
 end
 
 # Builds an application from the routes and middleware configured in the block.
-def build_app(error_handler : Radbas::Framework::ErrorHandler = spec_error_handler, & : Radbas::Framework::ApplicationBuilder ->) : Radbas::Framework::Application
+def build_app(
+  error_handler : Radbas::Framework::ErrorHandler = spec_error_handler,
+  & : Radbas::Framework::ApplicationBuilder ->
+) : Radbas::Framework::Application
   builder = Radbas::Framework::ApplicationBuilder.new(error_handler: error_handler)
   yield builder
   builder.build
