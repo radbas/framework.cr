@@ -21,6 +21,26 @@ describe HTTP::Server::Response do
       app = build_app(&.post("/") { |context| context.response.json({id: 1}, status: :created) })
       run(app, "POST", "/").status.should eq HTTP::Status::CREATED
     end
+
+    it "writes the JSON built in the block" do
+      app = build_app(&.get("/") { |context| context.response.json { |json| json.object { json.field "id", 1 } } })
+      response = run(app, "GET", "/")
+      response.status.should eq HTTP::Status::OK
+      response.content_type.should eq "application/json"
+      response.body.should eq %({"id":1})
+    end
+
+    it "sends the content length for a built body" do
+      app = build_app(&.get("/") { |context| context.response.json { |json| json.object { json.field "id", 1 } } })
+      response = run(app, "GET", "/")
+      response.headers["Content-Length"]?.should eq %({"id":1}).bytesize.to_s
+      response.headers["Transfer-Encoding"]?.should be_nil
+    end
+
+    it "sets the status for a built body" do
+      app = build_app(&.post("/") { |context| context.response.json(status: :created, &.object { }) })
+      run(app, "POST", "/").status.should eq HTTP::Status::CREATED
+    end
   end
 
   describe "#text" do

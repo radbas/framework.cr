@@ -14,6 +14,18 @@ class HTTP::Server::Response
     value.to_json(Radbas::Framework::UnflushedOutput.new(self))
   end
 
+  # Writes the JSON built in the block, with *status* if given.
+  #
+  # ```
+  # context.response.json(status: :created) do |json|
+  #   json.object { json.field "id", 1 }
+  # end
+  # ```
+  def json(*, status : HTTP::Status? = nil, & : JSON::Builder ->) : Nil
+    respond("application/json", status)
+    JSON.build(Radbas::Framework::UnflushedOutput.new(self)) { |builder| yield builder }
+  end
+
   # Writes *body* as plain text, with *status* if given.
   def text(body : String, *, status : HTTP::Status? = nil) : Nil
     respond("text/plain; charset=utf-8", status)

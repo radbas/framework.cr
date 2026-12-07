@@ -94,6 +94,10 @@ builder.post "/users" do |context|
   context.response.json({id: 42}, status: :created) # application/json, uses to_json
 end
 
+builder.get "/users/42" do |context|
+  context.response.json { |json| json.object { json.field "id", 42 } } # or build it with a JSON::Builder
+end
+
 builder.get("/robots.txt") { |context| context.response.text("User-agent: *") } # text/plain; charset=utf-8
 builder.get("/hello") { |context| context.response.html("<h1>Hello</h1>") }       # text/html; charset=utf-8
 builder.get("/old") { |context| context.response.redirect("/new", :moved_permanently) }
