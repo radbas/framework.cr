@@ -1,3 +1,2 @@
-Excluded:
-  - lib
-  - bench/lib
+Layout/LineLength:
+  Enabled: true
