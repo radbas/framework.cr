@@ -6,7 +6,7 @@ require "radbas-routing"
 
 module Radbas
   module Framework
-    VERSION = {{ `shards version #{__DIR__}`.chomp.stringify }}
+    VERSION = "0.8.0"
 
     Log = ::Log.for("radbas.framework")
 
