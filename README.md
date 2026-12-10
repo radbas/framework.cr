@@ -103,9 +103,23 @@ builder.get("/hello") { |context| context.response.html("<h1>Hello</h1>") }     
 builder.get("/old") { |context| context.response.redirect("/new", :moved_permanently) }
 ```
 
+`text` and `html` write their body with `to_s(io)`, so a view defined with `ECR.def_to_s` renders straight into the
+response. Both also take a block that writes to the response IO:
+
+```crystal
+builder.get("/page") { |context| context.response.html(PageView.new(title: "Home")) }
+
+builder.get "/report.txt" do |context|
+  context.response.text do |io|
+    rows.each { |row| io << row.name << '\n' }
+  end
+end
+```
+
 The response is buffered, the helpers never flush it. A body that fits in the buffer is sent with a `Content-Length`
-when the action returns, a larger one is streamed chunked as the buffer fills. Call `context.response.flush` to send
-what was written so far right away.
+when the action returns, a larger one is streamed chunked as the buffer fills. Call `flush` on the response (or the IO
+in a `text`/`html` block) to send what was written so far right away. In a `json` block, `json.flush` does nothing,
+call `context.response.flush` instead.
 
 ### Middleware
 

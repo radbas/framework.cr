@@ -27,15 +27,48 @@ class HTTP::Server::Response
   end
 
   # Writes *body* as plain text, with *status* if given.
-  def text(body : String, *, status : HTTP::Status? = nil) : Nil
+  #
+  # *body* is written with `to_s(io)`, so any object renders straight into the response.
+  def text(body, *, status : HTTP::Status? = nil) : Nil
     respond("text/plain; charset=utf-8", status)
     print body
   end
 
+  # Writes the plain text written to the IO in the block, with *status* if given.
+  #
+  # Call `flush` on the IO to send what was written so far right away.
+  #
+  # ```
+  # context.response.text do |io|
+  #   io << "line 1\n"
+  #   io << "line 2\n"
+  # end
+  # ```
+  def text(*, status : HTTP::Status? = nil, & : IO ->) : Nil
+    respond("text/plain; charset=utf-8", status)
+    yield self
+  end
+
   # Writes *body* as HTML, with *status* if given.
-  def html(body : String, *, status : HTTP::Status? = nil) : Nil
+  #
+  # *body* is written with `to_s(io)`, so a view defined with `ECR.def_to_s` renders straight into the response.
+  def html(body, *, status : HTTP::Status? = nil) : Nil
     respond("text/html; charset=utf-8", status)
     print body
+  end
+
+  # Writes the HTML written to the IO in the block, with *status* if given.
+  #
+  # Call `flush` on the IO to send what was written so far right away.
+  #
+  # ```
+  # context.response.html do |io|
+  #   io << "<h1>" << HTML.escape(title) << "</h1>"
+  # end
+  # ```
+  def html(*, status : HTTP::Status? = nil, & : IO ->) : Nil
+    respond("text/html; charset=utf-8", status)
+    yield self
   end
 
   private def respond(content_type : String, status : HTTP::Status?) : Nil
