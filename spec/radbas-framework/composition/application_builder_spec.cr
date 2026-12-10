@@ -93,6 +93,30 @@ describe Radbas::Framework::ApplicationBuilder do
     builder.build.router.should be builder.router
   end
 
+  it "lists routes with their actions" do
+    action = ShowItem.new
+    block = text("index")
+    builder = Radbas::Framework::ApplicationBuilder.new
+    builder.get "/", &block
+    builder.group "/api" do |api|
+      api.group "/v1" do |v1|
+        v1.map %w[GET PUT], "/items/:id:d", action, name: "item"
+        v1.sse("/events") { }
+      end
+    end
+
+    routes = builder.router.routes
+    routes.map { |route| {route.method, route.path, route.name} }.should eq [
+      {"GET", "/", nil},
+      {"GET", "/api/v1/items/:id:d", "item"},
+      {"PUT", "/api/v1/items/:id:d", "item"},
+      {"GET", "/api/v1/events", nil},
+    ]
+    routes[0].handler.action.should eq block
+    routes[1].handler.action.should eq action
+    routes[3].handler.action.should be_a Radbas::Framework::ServerSentEvents::Action
+  end
+
   it "can be built multiple times" do
     builder = Radbas::Framework::ApplicationBuilder.new
     builder.get "/", &text("index")

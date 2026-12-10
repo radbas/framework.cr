@@ -69,6 +69,17 @@ See [routing.cr](https://github.com/radbas/routing.cr#routes) for the path synta
 builder.router.build("user", {id: 42}) # => "/users/42"
 ```
 
+The router also lists the mapped routes, with group prefixes, e.g. to generate API docs. Each handler gives
+access to the action it was mapped to:
+
+```crystal
+builder.router.routes.each do |route|
+  puts "#{route.method} #{route.path} #{route.handler.action.class}" # => GET /users/:id:d ShowUser
+end
+```
+
+Automatic `HEAD` and `OPTIONS` answers are not listed.
+
 Streams and sockets are safe to send to from any fiber. `stream.send` raises `IO::Error` once the stream is closed,
 and `on_close` is called when it closes. An event stream sends a comment after 15 seconds without
 other writes, so proxies keep the connection open and disconnected clients are noticed. A websocket pings the client
