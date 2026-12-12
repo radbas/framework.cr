@@ -157,8 +157,8 @@ end
 Middleware added to the builder runs for every request in the order it was added, before routing. Then the matched
 route runs with the middleware of its groups, outer groups first.
 
-Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, size limit), `CORSMiddleware`,
-`RateLimitMiddleware`, `SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
+Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, size limit), `ClientAddressMiddleware`,
+`CORSMiddleware`, `RateLimitMiddleware`, `SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
 
 ```crystal
 builder.add Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
@@ -197,13 +197,13 @@ builder.group "" do |group|
 end
 ```
 
-Behind a reverse proxy, the socket peer is the proxy. `ClientAddress` resolves the client: with the proxies as
-addresses or CIDR ranges, it takes the rightmost `X-Forwarded-For` entry that isn't a proxy, but only when the peer is
-one, as a client can forge the header:
+`context.client_address` is the socket peer. Behind a reverse proxy, that is the proxy: `ClientAddressMiddleware`
+resolves the client instead. With the proxies as addresses or CIDR ranges, it takes the rightmost `X-Forwarded-For`
+entry that isn't a proxy, but only when the peer is one, as a client can forge the header:
 
 ```crystal
-addresses = Radbas::Framework::ClientAddress.new(["10.0.0.0/8", "::1"])
-group.add(Radbas::Framework::RateLimitMiddleware.new(limiter) { |context| addresses.resolve(context) })
+builder.add Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8", "::1"])
+group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, &.client_address))
 ```
 
 ### Per-request data

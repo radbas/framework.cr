@@ -10,4 +10,7 @@ class HTTP::Server::Context
   property form : URI::Params?
   # Uploaded files by field name, set by `Radbas::Framework::BodyParsingMiddleware`.
   property files : Radbas::Framework::UploadedFiles { Radbas::Framework::UploadedFiles.new }
+  # The address of the client: set by `Radbas::Framework::ClientAddressMiddleware`, which resolves
+  # it behind trusted proxies, otherwise the socket peer; `nil` if unknown.
+  property client_address : String? { remote_address.as?(Socket::IPAddress).try(&.address) }
 end

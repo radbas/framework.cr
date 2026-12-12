@@ -1,4 +1,4 @@
-# Resolves the address of the client, also behind reverse proxies.
+# Sets `context.client_address` to the address of the client, also behind reverse proxies.
 #
 # *trusted* lists the proxies, as addresses or CIDR ranges, IPv4 or IPv6, e.g.
 # `["10.0.0.0/8", "::1"]`. When the socket peer is one of them, the address is the rightmost
@@ -8,10 +8,13 @@
 # Raises `ArgumentError` for an invalid entry in *trusted*.
 #
 # ```
-# addresses = Radbas::Framework::ClientAddress.new(["10.0.0.0/8"])
-# addresses.resolve(context) # => "203.0.113.7"
+# builder.add Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8"])
+# # later in the chain
+# context.client_address # => "203.0.113.7"
 # ```
-class Radbas::Framework::ClientAddress
+class Radbas::Framework::ClientAddressMiddleware
+  include Middleware
+
   # A range of addresses: the first *prefix* bits of *bytes*.
   private record Network, bytes : Bytes, prefix : Int32 do
     def includes?(address : Bytes) : Bool
@@ -30,9 +33,20 @@ class Radbas::Framework::ClientAddress
     @trusted = trusted.map { |entry| network(entry) }
   end
 
+  def call(context : Context, delegate : Next) : Nil
+    context.client_address = resolve(context)
+    delegate.call(context)
+  end
+
+  # Whether *address* is one of the trusted proxies.
+  def trusted?(address : String) : Bool
+    return false unless bytes = self.class.bytes(address)
+    @trusted.any?(&.includes?(bytes))
+  end
+
   # The address of the client of *context*, `nil` if the socket peer is unknown, e.g. in specs
   # or behind a Unix socket.
-  def resolve(context : Context) : String?
+  private def resolve(context : Context) : String?
     return unless peer = context.remote_address.as?(Socket::IPAddress)
     return canonical(peer.address) unless trusted?(peer.address)
 
@@ -41,12 +55,6 @@ class Radbas::Framework::ClientAddress
     # from a client inside the trusted network, every hop is a proxy: the first one is the client
     hops.reverse_each.find { |hop| !trusted?(hop) }.try { |hop| canonical(hop) } ||
       hops.first?.try { |hop| canonical(hop) } || canonical(peer.address)
-  end
-
-  # Whether *address* is one of the trusted proxies.
-  def trusted?(address : String) : Bool
-    return false unless bytes = self.class.bytes(address)
-    @trusted.any?(&.includes?(bytes))
   end
 
   # The bytes of an IPv4 or IPv6 *address*, `nil` if it isn't one. An IPv4-mapped IPv6 address,
