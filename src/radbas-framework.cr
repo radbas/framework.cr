@@ -6,7 +6,7 @@ require "radbas-routing"
 
 module Radbas
   module Framework
-    VERSION = "0.9.0"
+    VERSION = "0.10.0"
 
     Log = ::Log.for("radbas.framework")
 
