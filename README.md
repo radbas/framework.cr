@@ -197,6 +197,15 @@ builder.group "" do |group|
 end
 ```
 
+Behind a reverse proxy, the socket peer is the proxy. `ClientAddress` resolves the client: with the proxies as
+addresses or CIDR ranges, it takes the rightmost `X-Forwarded-For` entry that isn't a proxy, but only when the peer is
+one, as a client can forge the header:
+
+```crystal
+addresses = Radbas::Framework::ClientAddress.new(["10.0.0.0/8", "::1"])
+group.add(Radbas::Framework::RateLimitMiddleware.new(limiter) { |context| addresses.resolve(context) })
+```
+
 ### Per-request data
 
 Reopen the context to add typed properties, e.g. set by an authentication middleware:
