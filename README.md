@@ -158,7 +158,7 @@ Middleware added to the builder runs for every request in the order it was added
 route runs with the middleware of its groups, outer groups first.
 
 Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, size limit), `CORSMiddleware`,
-`SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
+`RateLimitMiddleware`, `SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
 
 ```crystal
 builder.add Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
@@ -177,6 +177,23 @@ Parsed bodies are in `context.json` (JSON) and `context.form` (URL encoded and m
 builder.post "/users" do |context|
   context.json.try(&.["name"]?) # JSON::Any?
   context.form.try(&.["name"]?) # String?
+end
+```
+
+`RateLimitMiddleware` answers `429 Too Many Requests` with `Retry-After` while the key of a request is over the limit of
+a `RateLimiter`, an in-memory sliding window per key. The block returns the key, `nil` lets the request pass. `count`
+decides after the action whether the request was a hit; it gets the exception the action raised, if any, because the
+error handler sets the status only later:
+
+```crystal
+# 5 failed logins per email and 15 minutes
+limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
+failed = ->(_context : Radbas::Framework::Context, error : Exception?) { error.is_a?(LoginFailed) }
+builder.group "" do |group|
+  group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: failed) do |context|
+    context.json.try(&.["email"]?.try(&.as_s?.try(&.downcase)))
+  end)
+  group.post "/login", login_action
 end
 ```
 
