@@ -48,6 +48,28 @@ class Radbas::Framework::RateLimiter
     end
   end
 
+  # Records a hit of *key* at *now*, unless it is over the limit: then how long until it may have
+  # its next hit, `nil` once the hit is recorded. Checks and records at once, so concurrent
+  # callers can't all pass before one of them is counted.
+  def acquire(key : String, now : Time::Instant = Time.instant) : Time::Span?
+    @mutex.synchronize do
+      prune(now)
+      hits = @hits[key] ||= Deque(Time::Instant).new
+      expire(hits, now)
+      return hits.first + @period - now if hits.size >= @limit
+      hits << now
+      nil
+    end
+  end
+
+  # Takes back the hit of *key* recorded at *at*, e.g. by `acquire` for a request that didn't count.
+  def release(key : String, at : Time::Instant) : Nil
+    @mutex.synchronize do
+      return unless hits = @hits[key]?
+      hits.index(at).try { |index| hits.delete_at(index) }
+    end
+  end
+
   # Forgets the hits of *key*.
   def reset(key : String) : Nil
     @mutex.synchronize { @hits.delete(key) }

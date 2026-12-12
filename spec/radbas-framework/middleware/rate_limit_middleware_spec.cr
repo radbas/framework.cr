@@ -44,6 +44,18 @@ describe Radbas::Framework::RateLimiter do
     limiter.exceeded?("a", now + 90.seconds).should be_nil
   end
 
+  it "acquires hits up to the limit and releases them" do
+    limiter = Radbas::Framework::RateLimiter.new(2, 1.minute)
+    now = Time.instant
+    limiter.acquire("a", now).should be_nil
+    limiter.acquire("a", now + 10.seconds).should be_nil
+    limiter.acquire("a", now + 10.seconds).should eq 50.seconds
+    limiter.release("a", now + 10.seconds)
+    limiter.acquire("a", now + 20.seconds).should be_nil
+    limiter.exceeded?("a", now + 20.seconds).should eq 40.seconds
+    limiter.release("unknown", now)
+  end
+
   it "forgets a key on reset" do
     limiter = Radbas::Framework::RateLimiter.new(1, 1.minute)
     limiter.hit("a")
@@ -97,6 +109,22 @@ describe Radbas::Framework::RateLimitMiddleware do
     3.times { run(app, "GET", "/?user=a").body.should eq "ok" }
     run(app, "GET", "/?user=a&result=forbid").status.should eq HTTP::Status::FORBIDDEN
     run(app, "GET", "/?user=a").status.should eq HTTP::Status::TOO_MANY_REQUESTS
+  end
+
+  it "counts a request while it runs" do
+    limiter = Radbas::Framework::RateLimiter.new(1, 1.minute)
+    in_flight = nil
+    app = build_app do |builder|
+      count = ->(_context : Context, _error : Exception?) { false }
+      builder.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) { "all" })
+      builder.get "/" do |context|
+        in_flight = limiter.exceeded?("all")
+        context.response.print "ok"
+      end
+    end
+    run(app, "GET", "/").body.should eq "ok"
+    in_flight.should_not be_nil
+    limiter.exceeded?("all").should be_nil
   end
 
   it "passes requests without a key" do

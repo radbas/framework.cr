@@ -9,6 +9,9 @@
 # The middleware runs before the error handler, so the status of an exception isn't set on the
 # response yet: *count* sees the exception instead.
 #
+# A request counts while it runs and is taken back if *count* returns false, so concurrent
+# requests can't all pass the limit before one of them is counted.
+#
 # ```
 # # 5 failed logins per user name and 15 minutes
 # limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
@@ -30,15 +33,13 @@ class Radbas::Framework::RateLimitMiddleware
 
   private EVERY = ->(_context : Context, _error : Exception?) { true }
 
-  @key : Key
-
-  def initialize(@limiter : RateLimiter, *, @count : Count = EVERY, &key : Context -> String?)
-    @key = key
+  def initialize(@limiter : RateLimiter, *, @count : Count = EVERY, &@key : Key)
   end
 
   def call(context : Context, delegate : Next) : Nil
     return delegate.call(context) unless key = @key.call(context)
-    if wait = @limiter.exceeded?(key)
+    now = Time.instant
+    if wait = @limiter.acquire(key, now)
       seconds = {wait.total_seconds.ceil.to_i, 1}.max.to_s
       raise HTTPError.new(:too_many_requests, "too many requests, retry in #{seconds} seconds",
         headers: HTTP::Headers{"Retry-After" => seconds})
@@ -47,9 +48,9 @@ class Radbas::Framework::RateLimitMiddleware
     begin
       delegate.call(context)
     rescue error
-      @limiter.hit(key) if @count.call(context, error)
+      @limiter.release(key, now) unless @count.call(context, error)
       raise error
     end
-    @limiter.hit(key) if @count.call(context, nil)
+    @limiter.release(key, now) unless @count.call(context, nil)
   end
 end
