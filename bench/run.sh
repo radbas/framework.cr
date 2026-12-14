@@ -2,14 +2,14 @@
 # Builds each server with --release and measures requests per second with wrk.
 #
 # cd bench && shards install && ./run.sh
-# Options via environment: THREADS (4), CONNECTIONS (64), DURATION (10s), SERVERS ("stdlib radbas kemal").
+# Options via environment: THREADS (4), CONNECTIONS (64), DURATION (10s), SERVERS ("stdlib radbas kemal grip").
 set -euo pipefail
 cd "$(dirname "$0")"
 
 THREADS=${THREADS:-4}
 CONNECTIONS=${CONNECTIONS:-64}
 DURATION=${DURATION:-10s}
-SERVERS=${SERVERS:-stdlib radbas kemal}
+SERVERS=${SERVERS:-stdlib radbas kemal grip}
 ENDPOINTS=(/plaintext /json /users/42 /chain)
 PORT=3099
 
