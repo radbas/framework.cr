@@ -275,7 +275,7 @@ describe "users" do
   client = Radbas::Framework::TestClient.new(build_app) # your application
 
   it "creates a user" do
-    response = client.post("/users", HTTP::Headers{"Content-Type" => "application/json"}, %({"name":"Ada"}))
+    response = client.post("/users", HTTP::Headers{"Content-Type" => "application/json"}, %({"name":"John"}))
     response.status.should eq HTTP::Status::CREATED
   end
 end

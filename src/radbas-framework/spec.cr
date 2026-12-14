@@ -8,7 +8,7 @@ require "../radbas-framework"
 #
 # ```
 # client = Radbas::Framework::TestClient.new(app)
-# response = client.post("/users", HTTP::Headers{"Content-Type" => "application/json"}, %({"name":"Ada"}))
+# response = client.post("/users", HTTP::Headers{"Content-Type" => "application/json"}, %({"name":"John"}))
 # response.status # => HTTP::Status::CREATED
 # response.body   # => "{\"id\":1}"
 # ```

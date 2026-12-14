@@ -6,8 +6,8 @@
 #
 # ```
 # limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
-# limiter.hit("ada@example.com")
-# limiter.exceeded?("ada@example.com") # => nil, or the time until the next hit is allowed
+# limiter.hit("john@example.com")
+# limiter.exceeded?("john@example.com") # => nil, or the time until the next hit is allowed
 # ```
 class Radbas::Framework::RateLimiter
   getter limit : Int32

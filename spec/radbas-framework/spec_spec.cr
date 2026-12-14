@@ -19,9 +19,9 @@ describe Radbas::Framework::TestClient do
 
   it "sends headers and body" do
     headers = HTTP::Headers{"Content-Type" => "application/json"}
-    response = client.post("/users", headers, %({"name":"Ada"}))
+    response = client.post("/users", headers, %({"name":"John"}))
     response.status.should eq HTTP::Status::CREATED
-    response.body.should eq %({"name":"Ada"})
+    response.body.should eq %({"name":"John"})
   end
 
   it "reads no body for HEAD" do
