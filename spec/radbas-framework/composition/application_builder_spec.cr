@@ -8,6 +8,27 @@ private class ShowItem
   end
 end
 
+private class PrintHandler
+  include HTTP::Handler
+
+  def call(context : Context) : Nil
+    context.response.print "handler "
+    call_next(context)
+  end
+end
+
+private class PrintMiddleware
+  include Radbas::Framework::Middleware
+
+  def initialize(@name : String)
+  end
+
+  def call(context : Context, delegate : Radbas::Framework::Next) : Nil
+    context.response.print "#{@name} "
+    delegate.call(context)
+  end
+end
+
 describe Radbas::Framework::ApplicationBuilder do
   app = build_app do |builder|
     builder.get "/", &.response.print("index")
@@ -48,7 +69,7 @@ describe Radbas::Framework::ApplicationBuilder do
       builder.group "/api" do |api|
         api.get "/a", &text("a")
         api.group "/v1", &.get("/b", &text("b"))
-        api.add do |context, delegate|
+        api.use do |context, delegate|
           context.response.headers.add("X-Group", "api")
           delegate.call(context)
         end
@@ -64,17 +85,54 @@ describe Radbas::Framework::ApplicationBuilder do
       builder.group "/a" do |a|
         a.group "/b" do |b|
           b.get "/", &text("")
-          b.add { |context, delegate| context.response.print "inner "; delegate.call(context) }
+          b.use { |context, delegate| context.response.print "inner "; delegate.call(context) }
         end
-        a.add { |context, delegate| context.response.print "outer "; delegate.call(context) }
+        a.use { |context, delegate| context.response.print "outer "; delegate.call(context) }
       end
     end
     run(group_app, "GET", "/a/b/").body.should eq "outer inner "
   end
 
+  it "runs route middleware only for its route" do
+    route_app = build_app do |builder|
+      builder.post("/", &text("post")).use PrintMiddleware.new("route")
+      builder.get "/", &text("get")
+    end
+    run(route_app, "POST", "/").body.should eq "route post"
+    run(route_app, "GET", "/").body.should eq "get"
+  end
+
+  it "runs route middleware in order, after the one of the groups" do
+    route_app = build_app do |builder|
+      builder.group "/a" do |a|
+        route = a.get("/", &text("action")).use(PrintMiddleware.new("first")).use(PrintHandler.new)
+        route.use { |context, delegate| context.response.print "block "; delegate.call(context) }
+        a.use PrintMiddleware.new("group")
+      end
+      builder.use PrintMiddleware.new("global")
+    end
+    run(route_app, "GET", "/a/").body.should eq "global group first handler block action"
+  end
+
+  it "runs route middleware for all methods of the route" do
+    route_app = build_app(&.map(%w[GET POST], "/", &text("multi")).use(PrintMiddleware.new("route")))
+    run(route_app, "GET", "/").body.should eq "route multi"
+    run(route_app, "POST", "/").body.should eq "route multi"
+  end
+
+  it "adds middleware to event streams and websockets" do
+    deny = ->(_context : Context, _delegate : Radbas::Framework::Next) { raise Radbas::Framework::HTTPError.new(:forbidden) }
+    route_app = build_app do |builder|
+      builder.sse("/events") { }.use(&deny)
+      builder.ws("/socket") { }.use(&deny)
+    end
+    run(route_app, "GET", "/events").status.should eq HTTP::Status::FORBIDDEN
+    run(route_app, "GET", "/socket").status.should eq HTTP::Status::FORBIDDEN
+  end
+
   it "runs global middleware for every request" do
     global_app = build_app do |builder|
-      builder.add do |context, delegate|
+      builder.use do |context, delegate|
         raise Radbas::Framework::HTTPError.new(:unauthorized) unless context.request.headers.has_key?("Authorization")
         delegate.call(context)
       end
@@ -119,8 +177,8 @@ describe Radbas::Framework::ApplicationBuilder do
 
   it "can be built multiple times" do
     builder = Radbas::Framework::ApplicationBuilder.new
-    builder.get "/", &text("index")
+    builder.get("/", &text("index")).use PrintMiddleware.new("route")
     builder.build
-    run(builder.build, "GET", "/").body.should eq "index"
+    run(builder.build, "GET", "/").body.should eq "route index"
   end
 end

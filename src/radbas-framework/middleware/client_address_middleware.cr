@@ -8,7 +8,7 @@
 # Raises `ArgumentError` for an invalid entry in *trusted*.
 #
 # ```
-# builder.add Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8"])
+# builder.use Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8"])
 # # later in the chain
 # context.client_address # => "203.0.113.7"
 # ```

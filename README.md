@@ -48,7 +48,7 @@ builder.get "/users/:id:d", ShowUser.new, name: "user"
 # also head, post, put, patch, delete, options and map(["GET", "POST"], path, action)
 
 builder.group "/api" do |api|
-  api.add AuthMiddleware.new # runs for all routes of the group and its subgroups
+  api.use AuthMiddleware.new # runs for all routes of the group and its subgroups
   api.get "/items", ListItems.new
 end
 
@@ -147,22 +147,28 @@ class TimingMiddleware
   end
 end
 
-builder.add TimingMiddleware.new
-builder.add HTTP::CompressHandler.new
-builder.add do |context, delegate|
+builder.use TimingMiddleware.new
+builder.use HTTP::CompressHandler.new
+builder.use do |context, delegate|
   delegate.call(context)
 end
 ```
 
+Mapping a route returns it, so middleware can be added to a single route as well:
+
+```crystal
+builder.post("/orders", CreateOrder.new).use IdempotencyMiddleware.new
+```
+
 Middleware added to the builder runs for every request in the order it was added, before routing. Then the matched
-route runs with the middleware of its groups, outer groups first.
+route runs with the middleware of its groups, outer groups first, followed by its own.
 
 Built-in middleware: `BodyParsingMiddleware` (JSON, forms, multipart uploads, size limit), `ClientAddressMiddleware`,
 `CORSMiddleware`, `RateLimitMiddleware`, `SecureHeadersMiddleware` and `TrailingSlashMiddleware`.
 
 ```crystal
-builder.add Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
-builder.add Radbas::Framework::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
+builder.use Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
+builder.use Radbas::Framework::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
 
 builder.post "/photos" do |context|
   context.files.fetch_all("photos").each do |file| # also context.files["avatar"] for the first one
@@ -189,12 +195,10 @@ error handler sets the status only later:
 # 5 failed logins per email and 15 minutes
 limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
 failed = ->(_context : Radbas::Framework::Context, error : Exception?) { error.is_a?(LoginFailed) }
-builder.group "" do |group|
-  group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: failed) do |context|
-    context.json.try(&.["email"]?.try(&.as_s?.try(&.downcase)))
-  end)
-  group.post "/login", login_action
+throttle = Radbas::Framework::RateLimitMiddleware.new(limiter, count: failed) do |context|
+  context.json.try(&.["email"]?.try(&.as_s?.try(&.downcase)))
 end
+builder.post("/login", login_action).use throttle
 ```
 
 `context.client_address` is the socket peer. Behind a reverse proxy, that is the proxy: `ClientAddressMiddleware`
@@ -202,8 +206,8 @@ resolves the client instead. With the proxies as addresses or CIDR ranges, it ta
 entry that isn't a proxy, but only when the peer is one, as a client can forge the header:
 
 ```crystal
-builder.add Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8", "::1"])
-group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, &.client_address))
+builder.use Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8", "::1"])
+builder.use(Radbas::Framework::RateLimitMiddleware.new(limiter, &.client_address))
 ```
 
 ### Per-request data

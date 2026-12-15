@@ -33,7 +33,7 @@ describe Radbas::Framework::Application do
   it "runs HTTP::Handler middleware" do
     handler = HTTP::CompressHandler.new
     app = build_app do |builder|
-      builder.add handler
+      builder.use handler
       builder.get "/", &text("Hello World")
     end
     headers = HTTP::Headers{"Accept-Encoding" => "gzip"}

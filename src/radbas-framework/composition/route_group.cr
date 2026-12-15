@@ -19,10 +19,11 @@ class Radbas::Framework::RouteGroup
   end
 
   # :nodoc:
-  def map_route(methods : Array(String), path : String, action : ActionLike, name : String?) : Nil
+  def map_route(methods : Array(String), path : String, action : ActionLike, name : String?) : Route
     route = Route.new(action)
     @router.map(methods, "#{@prefix}#{path}", route, name: name)
     @routes << route
+    route
   end
 
   # :nodoc:

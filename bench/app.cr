@@ -17,7 +17,7 @@ def bench_app : Radbas::Framework::Application
     context.response.text(context.params["id"])
   end
   builder.group "/chain" do |group|
-    5.times { group.add Noop.new }
+    5.times { group.use Noop.new }
     group.get "", &.response.text("Hello, World!")
   end
   builder.build

@@ -2,7 +2,7 @@ require "../spec_helper"
 
 describe Radbas::Framework::TestClient do
   app = build_app do |builder|
-    builder.add Radbas::Framework::BodyParsingMiddleware.new
+    builder.use Radbas::Framework::BodyParsingMiddleware.new
     builder.get "/users/:id", &.response.text("user")
     builder.post "/users" do |context|
       context.response.json({name: context.json.try(&.["name"]?)}, status: :created)

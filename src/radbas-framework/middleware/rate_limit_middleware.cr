@@ -15,15 +15,13 @@
 # ```
 # # 5 failed logins per user name and 15 minutes
 # limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
-# builder.group "" do |group|
-#   count = ->(_context : Radbas::Framework::Context, error : Exception?) {
-#     error.as?(Radbas::Framework::HTTPError).try(&.status.unauthorized?) || false
-#   }
-#   group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) do |context|
-#     context.json.try(&.["name"]?.try(&.as_s?))
-#   end)
-#   group.post "/login", login_action
+# count = ->(_context : Radbas::Framework::Context, error : Exception?) {
+#   error.as?(Radbas::Framework::HTTPError).try(&.status.unauthorized?) || false
+# }
+# throttle = Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) do |context|
+#   context.json.try(&.["name"]?.try(&.as_s?))
 # end
+# builder.post("/login", login_action).use throttle
 # ```
 class Radbas::Framework::RateLimitMiddleware
   include Middleware

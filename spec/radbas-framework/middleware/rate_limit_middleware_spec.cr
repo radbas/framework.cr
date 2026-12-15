@@ -2,21 +2,20 @@ require "../../spec_helper"
 
 private def limited_app(limiter : Radbas::Framework::RateLimiter) : Radbas::Framework::Application
   build_app do |builder|
-    builder.group "" do |group|
-      count = ->(context : Context, error : Exception?) {
-        error.as?(Radbas::Framework::HTTPError).try(&.status.unauthorized?) || context.response.status.forbidden?
-      }
-      group.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) do |context|
-        context.request.query_params["user"]?
-      end)
-      group.get "/" do |context|
-        case context.request.query_params["result"]?
-        when "fail"   then raise Radbas::Framework::HTTPError.new(:unauthorized)
-        when "forbid" then context.response.status = :forbidden
-        else               context.response.print "ok"
-        end
+    count = ->(context : Context, error : Exception?) {
+      error.as?(Radbas::Framework::HTTPError).try(&.status.unauthorized?) || context.response.status.forbidden?
+    }
+    throttle = Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) do |context|
+      context.request.query_params["user"]?
+    end
+    route = builder.get "/" do |context|
+      case context.request.query_params["result"]?
+      when "fail"   then raise Radbas::Framework::HTTPError.new(:unauthorized)
+      when "forbid" then context.response.status = :forbidden
+      else               context.response.print "ok"
       end
     end
+    route.use throttle
   end
 end
 
@@ -116,7 +115,7 @@ describe Radbas::Framework::RateLimitMiddleware do
     in_flight = nil
     app = build_app do |builder|
       count = ->(_context : Context, _error : Exception?) { false }
-      builder.add(Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) { "all" })
+      builder.use(Radbas::Framework::RateLimitMiddleware.new(limiter, count: count) { "all" })
       builder.get "/" do |context|
         in_flight = limiter.exceeded?("all")
         context.response.print "ok"
@@ -135,7 +134,7 @@ describe Radbas::Framework::RateLimitMiddleware do
   it "counts every request by default" do
     limiter = Radbas::Framework::RateLimiter.new(1, 1.minute)
     app = build_app do |builder|
-      builder.add(Radbas::Framework::RateLimitMiddleware.new(limiter) { "all" })
+      builder.use(Radbas::Framework::RateLimitMiddleware.new(limiter) { "all" })
       builder.get "/", &text("ok")
     end
     run(app, "GET", "/").body.should eq "ok"

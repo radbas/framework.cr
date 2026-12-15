@@ -2,8 +2,8 @@ require "../../spec_helper"
 
 private def parsing_app(max_size = 1024_i64, &action : Context ->) : Radbas::Framework::Application
   build_app do |builder|
-    builder.add Radbas::Framework::BodyParsingMiddleware.new(max_size: max_size)
-    builder.add { |context, _delegate| action.call(context) }
+    builder.use Radbas::Framework::BodyParsingMiddleware.new(max_size: max_size)
+    builder.use { |context, _delegate| action.call(context) }
   end
 end
 
