@@ -54,6 +54,16 @@ describe Radbas::Framework::Application do
     app = build_app(TeapotHandler.new, &.get("/") { raise "boom" })
     run(app, "GET", "/").status.should eq HTTP::Status::IM_A_TEAPOT
   end
+
+  it "lists the routes of the builder, frozen" do
+    builder = Radbas::Framework::ApplicationBuilder.new
+    builder.get "/items/:id:d", name: "item", &text("item")
+    app = builder.build
+    app.routes.should be builder.routes
+    app.routes.map(&.to_s).should eq ["GET /items/:id:d (item)"]
+    app.routes.generate("item", {id: 42}).should eq "/items/42"
+    expect_raises(Radbas::Framework::FrozenError) { app.routes.add_validator("x") { true } }
+  end
 end
 
 private class TeapotHandler

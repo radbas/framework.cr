@@ -98,8 +98,8 @@ end
 
 ## Listing routes
 
-`builder.routes` lists the mapped routes with their group prefixes in mapping order, e.g. to generate API docs.
-Automatic `HEAD` and `OPTIONS` answers are not included:
+`builder.routes`, or `routes` of the built application, lists the mapped routes with their group prefixes in mapping
+order, e.g. to generate API docs. Automatic `HEAD` and `OPTIONS` answers are not included:
 
 ```crystal
 builder.routes.each do |route|

@@ -5,9 +5,12 @@
 class Radbas::Framework::Application
   include HTTP::Handler
 
+  # The routes of the application, for listing them and generating URLs. Frozen: changes raise `FrozenError`.
+  getter routes : RouteCollection
+
   # :nodoc:
-  def initialize(routes : RouteCollection, middleware : Array(MiddlewareLike), @error_handler : ErrorHandler)
-    @pipeline = Pipeline.new(middleware, Dispatcher.new(routes))
+  def initialize(@routes : RouteCollection, middleware : Array(MiddlewareLike), @error_handler : ErrorHandler)
+    @pipeline = Pipeline.new(middleware, Dispatcher.new(@routes))
   end
 
   def call(context : Context) : Nil
