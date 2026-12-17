@@ -9,7 +9,18 @@ class Radbas::Framework::ApplicationServer
     handlers = [] of HTTP::Handler
     handlers << HTTP::LogHandler.new(@logger) if @log_requests
     handlers << @application
-    HTTP::Server.new(handlers)
+    NoDelayServer.new(handlers)
+  end
+
+  # Sends each write of a TCP connection at once (`TCP_NODELAY`), as Go's and Node's servers do.
+  # With Nagle's algorithm, a response written in several parts held back its last segment until
+  # the client acknowledged the ones before, and clients delay that ACK for up to 40 ms: a client
+  # on a kept-alive connection got a 60 kB response every 44 ms, though the server took 1 ms.
+  private class NoDelayServer < HTTP::Server
+    private def handle_client(io : IO)
+      io.tcp_nodelay = true if io.is_a?(TCPSocket)
+      super
+    end
   end
 
   def bind(uri : String) : self
