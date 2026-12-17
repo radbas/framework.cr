@@ -1,18 +1,19 @@
-# Sets `context.client_address` to the address of the client, also behind reverse proxies.
+# Sets `context.remote_address` to the address of the client behind reverse proxies.
 #
 # *trusted* lists the proxies, as addresses or CIDR ranges, IPv4 or IPv6, e.g.
-# `["10.0.0.0/8", "::1"]`. When the socket peer is one of them, the address is the rightmost
-# entry of `X-Forwarded-For` that isn't: entries to the left of it may be forged by the client.
-# Otherwise it is the socket peer, and `X-Forwarded-For` is ignored.
+# `["10.0.0.0/8", "::1"]`. When the socket peer is one of them, the address becomes the rightmost
+# entry of `X-Forwarded-For` that isn't, with port 0: entries to the left of it may be forged by
+# the client. Otherwise, or when that entry isn't an address, the socket peer is kept and
+# `X-Forwarded-For` is ignored.
 #
 # Raises `ArgumentError` for an invalid entry in *trusted*.
 #
 # ```
-# builder.add Radbas::Framework::ClientAddressMiddleware.new(["10.0.0.0/8"])
+# builder.add Radbas::Framework::RemoteAddressMiddleware.new(["10.0.0.0/8"])
 # # later in the chain
-# context.client_address # => "203.0.113.7"
+# context.remote_address.as(Socket::IPAddress).address # => "203.0.113.7"
 # ```
-class Radbas::Framework::ClientAddressMiddleware
+class Radbas::Framework::RemoteAddressMiddleware
   include Middleware
 
   # A range of addresses: the first *prefix* bits of *bytes*.
@@ -34,7 +35,9 @@ class Radbas::Framework::ClientAddressMiddleware
   end
 
   def call(context : Context, delegate : Next) : Nil
-    context.client_address = resolve(context)
+    if client = resolve(context)
+      context.remote_address = client
+    end
     delegate.call(context)
   end
 
@@ -44,17 +47,15 @@ class Radbas::Framework::ClientAddressMiddleware
     @trusted.any?(&.includes?(bytes))
   end
 
-  # The address of the client of *context*, `nil` if the socket peer is unknown, e.g. in specs
-  # or behind a Unix socket.
-  private def resolve(context : Context) : String?
-    return unless peer = context.remote_address.as?(Socket::IPAddress)
-    return canonical(peer.address) unless trusted?(peer.address)
+  # The client behind trusted proxies, `nil` to keep the socket peer.
+  private def resolve(context : Context) : Socket::IPAddress?
+    return unless (peer = context.remote_address.as?(Socket::IPAddress)) && trusted?(peer.address)
 
     hops = context.request.headers.get?("X-Forwarded-For").try(&.flat_map(&.split(','))) || [] of String
     hops = hops.map(&.strip).reject(&.empty?)
     # from a client inside the trusted network, every hop is a proxy: the first one is the client
-    hops.reverse_each.find { |hop| !trusted?(hop) }.try { |hop| canonical(hop) } ||
-      hops.first?.try { |hop| canonical(hop) } || canonical(peer.address)
+    hop = hops.reverse_each.find { |entry| !trusted?(entry) } || hops.first?
+    hop.try { |entry| ip_address(entry) }
   end
 
   # The bytes of an IPv4 or IPv6 *address*, `nil` if it isn't one. An IPv4-mapped IPv6 address,
@@ -81,13 +82,15 @@ class Radbas::Framework::ClientAddressMiddleware
     end
   end
 
-  # The address in its canonical form, so that one client has one key; anything that isn't an
-  # address as it is.
-  private def canonical(address : String) : String
-    return address unless bytes = self.class.bytes(address)
-    return bytes.join('.') if bytes.size == 4
-    fields = StaticArray(UInt16, 8).new { |index| (bytes[index * 2].to_u16 << 8) | bytes[index * 2 + 1] }
-    Socket::IPAddress.v6(fields, port: 0_u16).address
+  # *address* with port 0, `nil` if it isn't an address.
+  private def ip_address(address : String) : Socket::IPAddress?
+    return unless bytes = self.class.bytes(address)
+    if bytes.size == 4
+      Socket::IPAddress.v4(StaticArray(UInt8, 4).new { |index| bytes[index] }, port: 0_u16)
+    else
+      fields = StaticArray(UInt16, 8).new { |index| (bytes[index * 2].to_u16 << 8) | bytes[index * 2 + 1] }
+      Socket::IPAddress.v6(fields, port: 0_u16)
+    end
   end
 
   private def network(entry : String) : Network
