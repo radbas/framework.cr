@@ -6,14 +6,15 @@
 class Radbas::Framework::Dispatcher
   include Action
 
-  def initialize(@router : Routing::Router(Route))
+  def initialize(@routes : RouteCollection)
   end
 
   def call(context : Context) : Nil
-    result = @router.match(context.request)
+    result = @routes.match(context.request)
     if route = result.handler
       # matches without params leave the lazy default
       result.params?.try { |params| context.params = params }
+      context.route = route
       return route.call(context)
     end
 

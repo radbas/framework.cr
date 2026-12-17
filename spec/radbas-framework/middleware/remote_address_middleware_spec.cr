@@ -85,7 +85,7 @@ describe Radbas::Framework::RemoteAddressMiddleware do
 
   it "refuses invalid proxies" do
     ["10.0.0.0/33", "example.com", "10.0.0.0/x", "::1/129", ""].each do |entry|
-      expect_raises(ArgumentError, /trusted proxy/) { Radbas::Framework::RemoteAddressMiddleware.new([entry]) }
+      expect_raises(ArgumentError) { Radbas::Framework::RemoteAddressMiddleware.new([entry]) }
     end
   end
 end

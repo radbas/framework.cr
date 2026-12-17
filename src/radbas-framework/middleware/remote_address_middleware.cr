@@ -9,7 +9,7 @@
 # Raises `ArgumentError` for an invalid entry in *trusted*.
 #
 # ```
-# builder.add Radbas::Framework::RemoteAddressMiddleware.new(["10.0.0.0/8"])
+# builder.use Radbas::Framework::RemoteAddressMiddleware.new(["10.0.0.0/8"])
 # # later in the chain
 # context.remote_address.as(Socket::IPAddress).address # => "203.0.113.7"
 # ```

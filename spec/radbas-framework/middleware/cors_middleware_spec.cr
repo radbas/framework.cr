@@ -4,7 +4,7 @@ private ORIGIN = "https://example.com"
 
 describe Radbas::Framework::CORSMiddleware do
   app = build_app do |builder|
-    builder.add Radbas::Framework::CORSMiddleware.new(
+    builder.use Radbas::Framework::CORSMiddleware.new(
       origins: ["HTTPS://Example.com", "https://other.example.com"],
       credentials: true,
       expose_headers: ["X-Total", "X-Page"],
@@ -30,7 +30,7 @@ describe Radbas::Framework::CORSMiddleware do
 
   it "allows any origin" do
     any = build_app do |builder|
-      builder.add Radbas::Framework::CORSMiddleware.new
+      builder.use Radbas::Framework::CORSMiddleware.new
       builder.get "/", &text("ok")
     end
     response = run(any, "GET", "/")
@@ -63,7 +63,7 @@ describe Radbas::Framework::CORSMiddleware do
 
   it "sends listed headers as given" do
     listed = build_app do |builder|
-      builder.add Radbas::Framework::CORSMiddleware.new(headers: ["Content-Type"], methods: ["*"])
+      builder.use Radbas::Framework::CORSMiddleware.new(headers: ["Content-Type"], methods: ["*"])
       builder.get "/", &text("ok")
     end
     headers = HTTP::Headers{"Origin" => ORIGIN, "Access-Control-Request-Method" => "PURGE", "Access-Control-Request-Headers" => "x-other"}

@@ -6,7 +6,7 @@ require "radbas-routing"
 
 module Radbas
   module Framework
-    VERSION = "0.10.0"
+    VERSION = "0.11.0"
 
     Log = ::Log.for("radbas.framework")
 
@@ -56,15 +56,17 @@ module Radbas
 end
 
 require "./radbas-framework/ext/*"
+require "./radbas-framework/errors/frozen_error"
 require "./radbas-framework/errors/http_error"
 require "./radbas-framework/errors/common_error_handler"
 require "./radbas-framework/runtime/bodyless_output"
 require "./radbas-framework/runtime/unflushed_output"
+require "./radbas-framework/composition/middleware_collector"
 require "./radbas-framework/runtime/pipeline"
 require "./radbas-framework/runtime/route"
+require "./radbas-framework/runtime/route_collection"
 require "./radbas-framework/runtime/dispatcher"
 require "./radbas-framework/runtime/application"
-require "./radbas-framework/composition/middleware_collector"
 require "./radbas-framework/composition/route_mapper"
 require "./radbas-framework/composition/route_group"
 require "./radbas-framework/composition/application_builder"

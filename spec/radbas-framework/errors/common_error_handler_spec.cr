@@ -2,7 +2,7 @@ require "../../spec_helper"
 
 private def error_app(exception : Exception, show_details = false, &before : Context ->) : Radbas::Framework::Application
   build_app(spec_error_handler(show_details)) do |builder|
-    builder.add do |context, _delegate|
+    builder.use do |context, _delegate|
       before.call(context)
       raise exception
     end

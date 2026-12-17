@@ -1,0 +1,107 @@
+# Middleware
+
+Middleware is a block, an object including `Radbas::Framework::Middleware`, or a stdlib `HTTP::Handler`:
+
+```crystal
+class TimingMiddleware
+  include Radbas::Framework::Middleware
+
+  def call(context : Radbas::Framework::Context, delegate : Radbas::Framework::Next) : Nil
+    # before the action
+    delegate.call(context)
+    # after the action
+  end
+end
+
+builder.use TimingMiddleware.new
+builder.use HTTP::CompressHandler.new
+builder.use do |context, delegate|
+  delegate.call(context)
+end
+```
+
+## Order
+
+Middleware added to the builder runs for every request, in the order it was added, before routing. Then the matched
+route runs with the middleware of its [groups](routing.md#groups), outer groups first, followed by its own. Global
+middleware sees the [matched route](routing.md#matched-route) once `delegate.call` returns.
+
+## Per-request data
+
+Reopen the context to add typed properties, e.g. set by an authentication middleware:
+
+```crystal
+class HTTP::Server::Context
+  property current_user : User?
+end
+```
+
+## Built-in middleware
+
+Options not covered here are in the API docs.
+
+### BodyParsingMiddleware
+
+Parses JSON into `context.json` (`JSON::Any?`), URL encoded and multipart fields into `context.form`, and uploads into
+`context.files`. Bodies over `max_size` (default 8 MiB) get `413`, malformed ones `400`.
+
+```crystal
+builder.use Radbas::Framework::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
+
+builder.post "/photos" do |context|
+  context.form.try(&.["title"]?)                   # String?
+  context.files.fetch_all("photos").each do |file| # context.files["avatar"] for the first one
+    File.rename(file.path, "uploads/#{UUID.random}") # uploads are deleted after the request
+  end
+end
+```
+
+### CORSMiddleware
+
+Adds CORS headers and answers preflight requests:
+
+```crystal
+builder.use Radbas::Framework::CORSMiddleware.new(origins: ["https://app.example.com"], credentials: true)
+```
+
+### RemoteAddressMiddleware
+
+`context.remote_address` is the socket peer, behind a reverse proxy that is the proxy. Given the proxies as addresses
+or CIDR ranges, this middleware overwrites it with the rightmost `X-Forwarded-For` entry that isn't a proxy, but only
+when the peer is one, as clients can forge the header:
+
+```crystal
+builder.use Radbas::Framework::RemoteAddressMiddleware.new(["10.0.0.0/8", "::1"])
+```
+
+### RateLimitMiddleware
+
+Answers `429 Too Many Requests` with `Retry-After` while the key of a request is over the limit of a `RateLimiter`, an
+in-memory sliding window per key. The block returns the key, `nil` lets the request pass:
+
+```crystal
+limiter = Radbas::Framework::RateLimiter.new(100, 1.minute)
+builder.use(Radbas::Framework::RateLimitMiddleware.new(limiter, &.remote_address.as?(Socket::IPAddress).try(&.address)))
+```
+
+`count` decides after the action whether the request was a hit. It gets the exception the action raised, if any,
+because the [error handler](errors.md) sets the status only later:
+
+```crystal
+# 5 failed logins per email and 15 minutes
+limiter = Radbas::Framework::RateLimiter.new(5, 15.minutes)
+failed = ->(_context : Radbas::Framework::Context, error : Exception?) { error.is_a?(LoginFailed) }
+throttle = Radbas::Framework::RateLimitMiddleware.new(limiter, count: failed) do |context|
+  context.json.try(&.["email"]?.try(&.as_s?.try(&.downcase)))
+end
+builder.post("/login", login_action).use throttle
+```
+
+### SecureHeadersMiddleware
+
+Adds `X-Content-Type-Options`, `Strict-Transport-Security`, `X-Frame-Options`, `X-XSS-Protection` and
+`Referrer-Policy` with common defaults. Pass `nil` for one to leave it out.
+
+### TrailingSlashMiddleware
+
+Redirects with `308` to the path without a trailing slash, or with one if `trailing_slash: true`.
