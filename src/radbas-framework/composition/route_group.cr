@@ -5,12 +5,13 @@ class Radbas::Framework::RouteGroup
   include RouteMapper
 
   # :nodoc:
-  def initialize(@router : Routing::Router(Route), @prefix : String)
+  def initialize(@collection : RouteCollection, @prefix : String)
   end
 
   # :nodoc:
   # Links the routes of the group and its subgroups, the middleware of outer groups first.
   def link(outer : Array(MiddlewareLike)) : Nil
     link_routes(outer + @middleware)
+    @frozen = true
   end
 end

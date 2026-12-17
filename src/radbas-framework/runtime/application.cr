@@ -1,15 +1,13 @@
 # The built application, an `HTTP::Handler` for `HTTP::Server` or `ApplicationServer`.
 #
 # Runs the global middleware, then the matched route. Answers exceptions with the error handler,
-# and drops the body of `HEAD` responses.
+# and drops the body of `HEAD` responses. Built by `ApplicationBuilder#build`.
 class Radbas::Framework::Application
   include HTTP::Handler
 
-  # The router the routes were mapped on, e.g. to build named routes.
-  getter router : Routing::Router(Route)
-
-  def initialize(@router : Routing::Router(Route), middleware : Array(MiddlewareLike), @error_handler : ErrorHandler)
-    @pipeline = Pipeline.new(middleware, Dispatcher.new(@router))
+  # :nodoc:
+  def initialize(routes : RouteCollection, middleware : Array(MiddlewareLike), @error_handler : ErrorHandler)
+    @pipeline = Pipeline.new(middleware, Dispatcher.new(routes))
   end
 
   def call(context : Context) : Nil

@@ -4,6 +4,10 @@
 class HTTP::Server::Context
   # Route params, set before the route runs.
   property params : Hash(String, String) { {} of String => String }
+  # The matched route, set before its group and route middleware run. In global middleware it is `nil` until
+  # `delegate.call` returns, and stays `nil` if nothing matched. A `HEAD` request served by a `GET` route gets
+  # that route.
+  property route : Radbas::Framework::Route?
   # A parsed JSON body, set by `Radbas::Framework::BodyParsingMiddleware`.
   property json : JSON::Any?
   # The fields of a URL encoded or multipart body, set by `Radbas::Framework::BodyParsingMiddleware`.

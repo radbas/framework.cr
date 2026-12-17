@@ -23,7 +23,8 @@ end
 ## Order
 
 Middleware added to the builder runs for every request, in the order it was added, before routing. Then the matched
-route runs with the middleware of its [groups](routing.md#groups), outer groups first, followed by its own.
+route runs with the middleware of its [groups](routing.md#groups), outer groups first, followed by its own. Global
+middleware sees the [matched route](routing.md#matched-route) once `delegate.call` returns.
 
 ## Per-request data
 

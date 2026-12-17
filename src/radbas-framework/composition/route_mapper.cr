@@ -1,16 +1,20 @@
 # Maps routes, shared by `ApplicationBuilder` and `RouteGroup`.
 #
-# An action is an object including `Action`, or a block. *name* names the route for `Routing::Router#build`.
+# An action is an object including `Action`, or a block. *name* names the route for `RouteCollection#generate`.
 # The mapped `Route` is returned, e.g. to add middleware with `Route#use`, and so is a created `RouteGroup`.
+#
+# Mapping raises `FrozenError` after `ApplicationBuilder#build`.
 module Radbas::Framework::RouteMapper
-  @router : Routing::Router(Route)
+  @collection : RouteCollection
   @prefix = ""
-  @routes = [] of Route
+  # The routes mapped here, without those of the groups, to link them with this mapper's middleware.
+  @own_routes = [] of Route
   @groups = [] of RouteGroup
 
   # Yields a group for routes below *path* and returns it, e.g. to add middleware with `RouteGroup#use`.
   def group(path : String, & : RouteGroup ->) : RouteGroup
-    group = RouteGroup.new(@router, "#{@prefix}#{path}")
+    check_mutable
+    group = RouteGroup.new(@collection, "#{@prefix}#{path}")
     @groups << group
     yield group
     group
@@ -69,15 +73,17 @@ module Radbas::Framework::RouteMapper
   end
 
   private def map_route(methods : Array(String), path : String, action : ActionLike, name : String?) : Route
-    route = Route.new(action)
-    @router.map(methods, "#{@prefix}#{path}", route, name: name)
-    @routes << route
+    check_mutable
+    full = "#{@prefix}#{path}"
+    # the leading slash is optional, list the path the way the router does
+    route = @collection.add(Route.new(methods.dup, "/#{full.lchop('/')}", action, name))
+    @own_routes << route
     route
   end
 
   # Links the routes and those of the subgroups, with *middleware* around them.
   private def link_routes(middleware : Array(MiddlewareLike)) : Nil
-    @routes.each(&.link(middleware))
+    @own_routes.each(&.link(middleware))
     @groups.each(&.link(middleware))
   end
 end
