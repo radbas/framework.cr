@@ -93,6 +93,15 @@ describe Radbas::Framework::ApplicationBuilder do
     run(group_app, "GET", "/a/b/").body.should eq "outer inner "
   end
 
+  it "returns the group, e.g. to add middleware" do
+    group_app = build_app do |builder|
+      builder.group("/a", &.get("/", &text("a"))).use PrintMiddleware.new("group")
+      builder.get "/", &text("root")
+    end
+    run(group_app, "GET", "/a/").body.should eq "group a"
+    run(group_app, "GET", "/").body.should eq "root"
+  end
+
   it "runs route middleware only for its route" do
     route_app = build_app do |builder|
       builder.post("/", &text("post")).use PrintMiddleware.new("route")

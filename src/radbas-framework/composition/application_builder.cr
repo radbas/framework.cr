@@ -10,15 +10,11 @@ class Radbas::Framework::ApplicationBuilder
   getter router = Routing::Router(Route).new
 
   def initialize(*, @error_handler : ErrorHandler = CommonErrorHandler.new)
-    @root = RouteGroup.new(@router)
   end
 
   def build : Application
-    @root.link([] of MiddlewareLike)
+    # global middleware runs before routing, so it is not part of the routes
+    link_routes([] of MiddlewareLike)
     Application.new(@router, @middleware.dup, @error_handler)
-  end
-
-  private def route_group : RouteGroup
-    @root
   end
 end

@@ -52,6 +52,9 @@ builder.group "/api" do |api|
   api.get "/items", ListItems.new
 end
 
+# the group is returned, like a mapped route
+builder.group("/admin", &.get("/stats", ShowStats.new)).use AdminMiddleware.new
+
 # server-sent events
 builder.sse "/events" do |stream, context|
   stream.send("hello", event: "greeting")

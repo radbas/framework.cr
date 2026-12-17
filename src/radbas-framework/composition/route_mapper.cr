@@ -1,24 +1,29 @@
 # Maps routes, shared by `ApplicationBuilder` and `RouteGroup`.
 #
 # An action is an object including `Action`, or a block. *name* names the route for `Routing::Router#build`.
-# The mapped `Route` is returned, e.g. to add middleware with `Route#use`.
+# The mapped `Route` is returned, e.g. to add middleware with `Route#use`, and so is a created `RouteGroup`.
 module Radbas::Framework::RouteMapper
-  private abstract def route_group : RouteGroup
+  @router : Routing::Router(Route)
+  @prefix = ""
+  @routes = [] of Route
+  @groups = [] of RouteGroup
 
-  # Yields a group for routes below *path*.
-  def group(path : String, & : RouteGroup ->) : self
-    yield route_group.create_group(path)
-    self
+  # Yields a group for routes below *path* and returns it, e.g. to add middleware with `RouteGroup#use`.
+  def group(path : String, & : RouteGroup ->) : RouteGroup
+    group = RouteGroup.new(@router, "#{@prefix}#{path}")
+    @groups << group
+    yield group
+    group
   end
 
   # Maps each of *methods* and *path* to *action*.
   def map(methods : Array(String), path : String, action : Action, *, name : String? = nil) : Route
-    route_group.map_route(methods, path, action, name)
+    map_route(methods, path, action, name)
   end
 
   # :ditto:
   def map(methods : Array(String), path : String, *, name : String? = nil, &action : Context ->) : Route
-    route_group.map_route(methods, path, action, name)
+    map_route(methods, path, action, name)
   end
 
   {% for method in %w[GET HEAD POST PUT PATCH DELETE OPTIONS] %}
@@ -61,5 +66,18 @@ module Radbas::Framework::RouteMapper
     &handler : ServerSentEvents::Stream, Context ->
   ) : Route
     map(["GET"], path, ServerSentEvents::Action.new(handler, heartbeat), name: name)
+  end
+
+  private def map_route(methods : Array(String), path : String, action : ActionLike, name : String?) : Route
+    route = Route.new(action)
+    @router.map(methods, "#{@prefix}#{path}", route, name: name)
+    @routes << route
+    route
+  end
+
+  # Links the routes and those of the subgroups, with *middleware* around them.
+  private def link_routes(middleware : Array(MiddlewareLike)) : Nil
+    @routes.each(&.link(middleware))
+    @groups.each(&.link(middleware))
   end
 end
