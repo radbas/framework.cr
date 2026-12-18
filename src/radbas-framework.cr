@@ -56,6 +56,7 @@ module Radbas
 end
 
 require "./radbas-framework/ext/*"
+require "./radbas-framework/http/*"
 require "./radbas-framework/errors/frozen_error"
 require "./radbas-framework/errors/http_error"
 require "./radbas-framework/errors/common_error_handler"

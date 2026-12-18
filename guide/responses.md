@@ -34,3 +34,41 @@ end
 The helpers never flush. A body that fits in the buffer is sent with a `Content-Length` when the action returns, a
 larger one is sent chunked as the buffer fills. `flush` on the response, or on the IO of a `text`/`html` block, sends
 what was written so far. In a `json` block `json.flush` does nothing, use `context.response.flush`.
+
+## Entity tags
+
+`Radbas::Framework::ETag` writes the `ETag` header and evaluates the `If-Match` and `If-None-Match` headers of a
+request (RFC 9110, 13.1). The action decides what follows, e.g. `412` or `304`:
+
+```crystal
+alias ETag = Radbas::Framework::ETag
+
+builder.put "/items/:id" do |context|
+  item = items.find(context.params["id"])
+  if condition = ETag::Condition.parse(context.request.headers["If-Match"]?)
+    unless condition.strong_match?(ETag.strong(item.revision))
+      raise Radbas::Framework::HTTPError.new(:precondition_failed)
+    end
+  end
+  item = items.update(item, context.json)
+  context.response.headers["ETag"] = ETag.strong(item.revision).to_s # "7"
+  context.response.json(item)
+end
+
+builder.get "/items/:id" do |context|
+  item = items.find(context.params["id"])
+  etag = ETag.weak(item.revision)
+  context.response.headers["ETag"] = etag.to_s # W/"7"
+  condition = ETag::Condition.parse(context.request.headers["If-None-Match"]?)
+  if condition.try(&.weak_match?(etag))
+    context.response.status = :not_modified
+  else
+    context.response.json(item)
+  end
+end
+```
+
+`If-Match` compares strongly, so a weak tag never matches it; `If-None-Match` compares weakly. `*` matches any current
+representation. A malformed header never matches, so `If-Match` fails and `If-None-Match` passes; `malformed?` tells it
+apart to answer `400` instead. When the store can update atomically only if the revision is unchanged, pass the tags
+from `condition.tags` to it instead of comparing in the action, so no write slips in between.
