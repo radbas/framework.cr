@@ -50,3 +50,40 @@ builder = Radbas::Framework::ApplicationBuilder.new(error_handler: Radbas::Frame
 
 For other responses, pass an object including `Radbas::Framework::ErrorHandler` as `error_handler`. The response is
 cleared before it is called, unless it was already sent. CORS headers are kept.
+
+## Mapping domain errors
+
+Keep the domain free of HTTP: let it raise its own exceptions, and map them to `HTTPError` in an error handler that
+wraps another one. The wrapper works with any handler, not only `CommonErrorHandler`, and `case` narrows each exception
+to its type:
+
+```crystal
+class DomainErrorHandler
+  include Radbas::Framework::ErrorHandler
+
+  def initialize(@handler : Radbas::Framework::ErrorHandler = Radbas::Framework::CommonErrorHandler.new)
+  end
+
+  def call(context : Radbas::Framework::Context, exception : Exception) : Nil
+    @handler.call(context, map(exception))
+  end
+
+  private def map(exception : Exception) : Exception
+    case exception
+    when NotFoundError
+      Radbas::Framework::HTTPError.new(:not_found, exception.message, cause: exception)
+    when UnauthenticatedError
+      Radbas::Framework::HTTPError.new(:unauthorized, exception.message, cause: exception,
+        headers: HTTP::Headers{"WWW-Authenticate" => "Bearer"})
+    when ValidationError
+      ValidationProblem.new(exception.errors) # see Problem types
+    else
+      exception
+    end
+  end
+end
+
+builder = Radbas::Framework::ApplicationBuilder.new(error_handler: DomainErrorHandler.new)
+```
+
+`cause` keeps the domain exception for logging. Exceptions left as they are become a `500`.
