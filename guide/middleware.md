@@ -56,6 +56,25 @@ builder.post "/photos" do |context|
 end
 ```
 
+Bodies of other content types are left alone, add `AllowContentTypeMiddleware` to reject them. A body that stalls
+past the [read timeout](../README.md#timeouts) gets `408`.
+
+### AllowContentTypeMiddleware
+
+Answers `415 Unsupported Media Type` with an `Accept` header for a request body whose media type isn't listed, or that
+has no `Content-Type`. Parameters such as `charset` and the case are ignored, wildcards aren't supported. Requests
+without a body pass, whether one is required is up to the action:
+
+```crystal
+builder.group "/api" do |api|
+  api.use Radbas::Framework::AllowContentTypeMiddleware.new("application/json", "application/merge-patch+json")
+  api.patch "/items/:id", UpdateItem.new
+end
+```
+
+Add it to groups or routes. With a global `BodyParsingMiddleware`, which runs before routing, its `400` and `413` come
+before the `415`.
+
 ### CORSMiddleware
 
 Adds CORS headers and answers preflight requests:
