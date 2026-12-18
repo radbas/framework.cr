@@ -27,6 +27,17 @@ private class BrokenIO < IO
   end
 end
 
+# A request body whose client stalls past the read timeout.
+private class StalledIO < IO
+  def read(slice : Bytes) : Int32
+    raise IO::TimeoutError.new("Read timed out")
+  end
+
+  def write(slice : Bytes) : Nil
+    raise NotImplementedError.new("write")
+  end
+end
+
 private def tempfile_count : Int32
   Dir.children(Dir.tempdir).count(&.starts_with?("upload-"))
 end
@@ -107,6 +118,18 @@ describe Radbas::Framework::BodyParsingMiddleware do
       Radbas::Framework::BodyParsingMiddleware.new.call(context, ->(_context : Context) { })
     end
     tempfile_count.should eq before
+  end
+
+  it "answers a stalled body with 408 and closes the connection" do
+    app = parsing_app { }
+    request = HTTP::Request.new("POST", "/", content_type, StalledIO.new)
+    io = IO::Memory.new
+    response = HTTP::Server::Response.new(io)
+    app.call(Context.new(request, response))
+    response.close
+    client = HTTP::Client::Response.from_io(io.rewind)
+    client.status.should eq HTTP::Status::REQUEST_TIMEOUT
+    client.headers["Connection"].should eq "close"
   end
 
   it "rejects malformed bodies" do

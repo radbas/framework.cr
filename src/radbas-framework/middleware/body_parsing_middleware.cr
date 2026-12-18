@@ -1,7 +1,8 @@
 # Parses JSON (including `application/*+json`) into `Context#json`, URL encoded and multipart bodies into `Context#form`.
 #
 # Uploaded files go to `Context#files` and are deleted after the request, also when parsing fails.
-# Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`.
+# Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`. A body that stalls longer
+# than the read timeout of `ApplicationServer` gets `408`, and the connection closes.
 class Radbas::Framework::BodyParsingMiddleware
   include Middleware
 
@@ -33,6 +34,9 @@ class Radbas::Framework::BodyParsingMiddleware
     when "multipart/form-data"
       parse_multipart(context, io, media_type["boundary"]?, tempfiles)
     end
+  rescue ex : IO::TimeoutError
+    raise HTTPError.new(:request_timeout, "Request body timed out", cause: ex,
+      headers: HTTP::Headers{"Connection" => "close"})
   rescue ex : JSON::ParseException | HTTP::FormData::Error | MIME::Error | MIME::Multipart::Error
     raise HTTPError.new(:payload_too_large) if io.try(&.read_remaining.zero?)
     raise HTTPError.new(:bad_request, "Malformed request body", cause: ex)

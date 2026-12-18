@@ -31,13 +31,25 @@ Radbas::Framework::ApplicationServer.new(app, log_requests: true).bind("0.0.0.0"
 `Radbas::Framework::Context` is `HTTP::Server::Context`. `Radbas::Framework::Application` is an `HTTP::Handler`, so it
 also works with `HTTP::Server` directly: `HTTP::Server.new(app).listen(8080)`.
 
+## Timeouts
+
+`HTTP::Server` waits for a client forever, so one that stalls holds its connection open. `ApplicationServer` limits
+how long a single read or write of a TCP or UNIX socket may take, then the connection closes:
+
+```crystal
+Radbas::Framework::ApplicationServer.new(app, read_timeout: 60.seconds, write_timeout: 30.seconds)
+```
+
+Both are off by default. `read_timeout` also closes kept-alive connections that idle longer, and must exceed the
+websocket heartbeat (30 seconds by default). TLS connections are not covered, terminate TLS at a reverse proxy.
+
 ## Guides
 
 - [Routing](https://github.com/radbas/framework.cr/blob/main/guide/routing.md): actions, groups, named routes, route listing
 - [Streaming](https://github.com/radbas/framework.cr/blob/main/guide/streaming.md): server-sent events and websockets
-- [Responses](https://github.com/radbas/framework.cr/blob/main/guide/responses.md): JSON, text and HTML helpers, buffering
+- [Responses](https://github.com/radbas/framework.cr/blob/main/guide/responses.md): JSON, text and HTML helpers, buffering, entity tags
 - [Middleware](https://github.com/radbas/framework.cr/blob/main/guide/middleware.md): custom middleware, order, per-request data, built-ins
-- [Errors](https://github.com/radbas/framework.cr/blob/main/guide/errors.md): `HTTPError`, Problem Details, custom error handlers
+- [Errors](https://github.com/radbas/framework.cr/blob/main/guide/errors.md): `HTTPError`, Problem Details, custom error handlers, mapping domain errors
 - [Testing](https://github.com/radbas/framework.cr/blob/main/guide/testing.md): in-memory requests with `TestClient`
 
 ## Performance
