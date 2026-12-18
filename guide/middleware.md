@@ -45,13 +45,25 @@ Options not covered here are in the API docs.
 Parses JSON into `context.json` (`JSON::Any?`), URL encoded and multipart fields into `context.form`, and uploads into
 `context.files`. Bodies over `max_size` (default 8 MiB) get `413`, malformed ones `400`.
 
-```crystal
-builder.use Radbas::Framework::BodyParsingMiddleware.new(max_size: 16_i64 * 1024 * 1024)
+Add it to the groups or routes that take a body, not to the builder. Global middleware runs before routing, so a
+global `BodyParsingMiddleware` stores uploads for any URL, also unknown ones and those behind group middleware such as
+authentication, and uses up the body of every request, so a route that needs the raw bytes (e.g. to verify a webhook
+signature) can't read them. Per group, each can have its own `max_size`:
 
-builder.post "/photos" do |context|
-  context.form.try(&.["title"]?)                   # String?
-  context.files.fetch_all("photos").each do |file| # context.files["avatar"] for the first one
-    File.rename(file.path, "uploads/#{UUID.random}") # uploads are deleted after the request
+```crystal
+builder.group "/api" do |api|
+  api.use Radbas::Framework::BodyParsingMiddleware.new(max_size: 1_i64 * 1024 * 1024)
+  api.post "/items", CreateItem.new
+end
+
+builder.group "/gallery" do |gallery|
+  gallery.use AuthMiddleware.new
+  gallery.use Radbas::Framework::BodyParsingMiddleware.new(max_size: 64_i64 * 1024 * 1024)
+  gallery.post "/photos" do |context|
+    context.form.try(&.["title"]?)                   # String?
+    context.files.fetch_all("photos").each do |file| # context.files["avatar"] for the first one
+      File.rename(file.path, "uploads/#{UUID.random}") # uploads are deleted after the request
+    end
   end
 end
 ```
@@ -72,8 +84,7 @@ builder.group "/api" do |api|
 end
 ```
 
-Add it to groups or routes. With a global `BodyParsingMiddleware`, which runs before routing, its `400` and `413` come
-before the `415`.
+Add it to groups or routes, before `BodyParsingMiddleware`, so a body of the wrong type gets `415` without being read.
 
 ### CORSMiddleware
 

@@ -3,6 +3,9 @@
 # Uploaded files go to `Context#files` and are deleted after the request, also when parsing fails.
 # Bodies larger than *max_size* bytes are rejected with `413`, malformed ones with `400`. A body that stalls longer
 # than the read timeout of `ApplicationServer` gets `408`, and the connection closes.
+#
+# Add it to the routes or groups that take a body. Global middleware runs before routing, so a global one stores
+# uploads for any URL and uses up the body of every request, also of routes that need the raw bytes.
 class Radbas::Framework::BodyParsingMiddleware
   include Middleware
 

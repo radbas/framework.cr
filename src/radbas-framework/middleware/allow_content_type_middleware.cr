@@ -4,8 +4,8 @@
 # is rejected, a request without a body (or with `Content-Length: 0`) passes: whether a body is required is up to
 # the action.
 #
-# Add it to the routes or groups that take a body. Global middleware runs before routing, so with a global
-# `BodyParsingMiddleware`, its errors (`400`, `413`) come before the `415`.
+# Add it to the routes or groups that take a body, before `BodyParsingMiddleware`, so a body of the wrong type gets
+# `415` without being read.
 #
 # ```
 # builder.group "/api" do |api|
