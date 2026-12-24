@@ -12,8 +12,8 @@ class Radbas::Framework::Dispatcher
   def call(context : Context) : Nil
     result = @routes.match(context.request)
     if route = result.handler
-      # matches without params leave the lazy default
-      result.params?.try { |params| context.params = params }
+      # matches without params keep the empty default
+      result.params?.try { |params| context.params = Params.new(params) }
       context.route = route
       return route.call(context)
     end

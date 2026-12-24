@@ -3,7 +3,7 @@
 # Add per-request data of your own by reopening it, e.g. `property current_user : User?`.
 class HTTP::Server::Context
   # Route params, set before the route runs.
-  property params : Hash(String, String) { {} of String => String }
+  property params : Radbas::Framework::Params = Radbas::Framework::Params.new
   # The matched route, set before its group and route middleware run. In global middleware it is `nil` until
   # `delegate.call` returns, and stays `nil` if nothing matched. A `HEAD` request served by a `GET` route gets
   # that route.

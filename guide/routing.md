@@ -19,6 +19,11 @@ builder.get "/users/:id:d", ShowUser.new, name: "user"
 builder.get("/health") { |context| context.response.text "ok" }
 ```
 
+`context.params["id"]` returns the param as a string. `context.params["id", Int64]` converts it with `Int64.new`,
+which works for the number types, `UUID`, and any type with a `self.new(value : String)` that raises `ArgumentError`.
+A param that doesn't convert gets `404`: validators like `:id:d` only check the characters, so
+`/users/99999999999999999999` still overflows an `Int64`. `[]?` returns `nil` for a param the route doesn't have.
+
 Besides `get` there are `head`, `post`, `put`, `patch`, `delete`, `options`, and `map(["GET", "POST"], path, action)`
 for several methods at once. Each returns the route, so [middleware](middleware.md) can be added to it:
 
