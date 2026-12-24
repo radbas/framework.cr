@@ -68,6 +68,20 @@ builder.group "/gallery" do |gallery|
 end
 ```
 
+An action that parses the body itself, e.g. straight into a `JSON::Serializable` type, or that needs the raw bytes,
+leaves the middleware off its route and reads the body with `Radbas::Framework::BodyReader`. It caps the body at
+`max_size` with the same `413`, `400` and `408` answers, and builds neither a `JSON::Any` nor an intermediate string.
+Missing or mistyped attributes get `400`. Put `AllowContentTypeMiddleware` in front for `415`:
+
+```crystal
+builder.post "/items" do |context|
+  input = Radbas::Framework::BodyReader.read(context.request, max_size: 64_i64 * 1024) do |io|
+    CreateItemInput.new(JSON::PullParser.new(io))
+  end
+  context.response.json(items.create(input))
+end
+```
+
 Bodies of other content types are left alone, add `AllowContentTypeMiddleware` to reject them. A body that stalls
 past the [read timeout](../README.md#timeouts) gets `408`.
 
