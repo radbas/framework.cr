@@ -104,6 +104,13 @@ describe Radbas::Framework::CommonErrorHandler do
     response.body.should_not contain "partial"
   end
 
+  it "forbids caching server errors" do
+    cache_control = ->(error : Exception) { run(error_app(error), "GET", "/").headers["Cache-Control"]? }
+    cache_control.call(Exception.new).should eq "no-store"
+    cache_control.call(Radbas::Framework::HTTPError.new(:service_unavailable)).should eq "no-store"
+    cache_control.call(Radbas::Framework::HTTPError.new(:not_found)).should be_nil
+  end
+
   it "sends no body for HEAD, but its length" do
     app = error_app(Radbas::Framework::HTTPError.new(:not_found))
     head = run_raw(app, "HEAD", "/")

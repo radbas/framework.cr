@@ -1,7 +1,8 @@
 # Errors
 
 Raise a `Radbas::Framework::HTTPError` to respond with an error status. The default `CommonErrorHandler` answers with
-Problem Details (RFC 9457) as `application/problem+json` and logs server errors.
+Problem Details (RFC 9457) as `application/problem+json`. It logs server errors and sends them with
+`Cache-Control: no-store`, so caches don't keep them.
 
 ```crystal
 raise Radbas::Framework::HTTPError.new(:not_found, "no collection named orders")

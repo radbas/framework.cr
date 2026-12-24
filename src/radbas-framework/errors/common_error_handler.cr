@@ -7,8 +7,9 @@
 # `instance` is the request path without the query string. An `HTTPError` adds its extension
 # members, see `HTTPError#write_extensions`.
 #
-# Server errors are logged. Exceptions other than `HTTPError` only get `type`, `title`, `status` and `instance`,
-# unless *show_details* is set, which adds `detail` (the message), `exception` (the class name) and `backtrace`.
+# Server errors are logged and sent with `Cache-Control: no-store`. Exceptions other than `HTTPError` only get `type`,
+# `title`, `status` and `instance`, unless *show_details* is set, which adds `detail` (the message), `exception`
+# (the class name) and `backtrace`.
 class Radbas::Framework::CommonErrorHandler
   include ErrorHandler
 
@@ -25,6 +26,8 @@ class Radbas::Framework::CommonErrorHandler
     return if response.closed? || response.headers_sent?
 
     response.status = problem.status
+    # a server error is transient, caches must not keep it
+    response.headers["Cache-Control"] = "no-store" if problem.status.server_error?
     response.headers.merge!(problem.headers)
     response.content_type = "application/problem+json"
     JSON.build(response) do |json|
