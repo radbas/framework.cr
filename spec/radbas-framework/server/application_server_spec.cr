@@ -3,7 +3,7 @@ require "../../spec_helper"
 # Serves an app with a hello route on a UNIX socket while the block runs.
 private def with_app_server(read_timeout : Time::Span?, & : String ->) : Nil
   path = File.tempname("radbas-", ".sock")
-  app = build_app { |builder| builder.get("/", &.response.print("hello")) }
+  app = build_app(&.get("/", &.response.print("hello")))
   server = Radbas::Framework::ApplicationServer.new(app, logger: Log.for("spec"), read_timeout: read_timeout)
   server.bind("unix://#{path}")
   spawn server.listen
